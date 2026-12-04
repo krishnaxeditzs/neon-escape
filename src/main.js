@@ -1,0 +1,123 @@
+import Phaser from 'phaser';
+import './styles/game.css';
+import { GAME_WIDTH, GAME_HEIGHT } from './config/gameConfig.js';
+import BootScene from './scenes/BootScene.js';
+import PreloadScene from './scenes/PreloadScene.js';
+import MenuScene from './scenes/MenuScene.js';
+import LevelSelectScene from './scenes/LevelSelectScene.js';
+import GameScene from './scenes/GameScene.js';
+import UIScene from './scenes/UIScene.js';
+import PauseScene from './scenes/PauseScene.js';
+import ResultScene from './scenes/ResultScene.js';
+import SettingsScene from './scenes/SettingsScene.js';
+import CreditsScene from './scenes/CreditsScene.js';
+import { saveManager } from './systems/SaveManager.js';
+import { audio } from './systems/AudioManager.js';
+import { input } from './systems/InputManager.js';
+import { createTouchControls } from './systems/TouchControls.js';
+import { initControllerNotice } from './ui/ControllerNotice.js';
+import { bootOverlay } from './systems/BootOverlay.js';
+import { haptic } from './systems/HapticManager.js';
+
+// Load persisted settings and progress before any scene runs.
+bootOverlay.advance(4, 'INITIALIZING GAME ENGINE...');
+saveManager.load();
+audio.configure(saveManager.getSettings());
+haptic.configure(saveManager.getSettings());
+input.setSensitivity(saveManager.getSettings().sensitivity);
+input.attach();
+initControllerNotice(input);
+
+// Create the audio context immediately (it may start suspended); the first
+// genuine gesture resumes it. Hover is never used to unlock audio.
+audio.init();
+audio.bindUnlock();
+bootOverlay.advance(10, 'LOADING PLAYER DATA...');
+
+const touchControls = createTouchControls(input);
+touchControls.setMode(saveManager.getSettings().touchMode);
+if (touchControls.isTouchDevice()) document.body.classList.add('touch-device');
+
+const config = {
+  type: Phaser.AUTO,
+  parent: 'game-container',
+  width: GAME_WIDTH,
+  height: GAME_HEIGHT,
+  backgroundColor: '#080B18',
+  scale: {
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH,
+    width: GAME_WIDTH,
+    height: GAME_HEIGHT,
+  },
+  physics: {
+    default: 'arcade',
+    arcade: {
+      gravity: { y: 0 }, // gravity is applied per-player for variable jump arcs
+      fps: 60,
+      debug: false,
+      tileBias: 16,
+    },
+  },
+  render: {
+    antialias: true,
+    roundPixels: true,
+    powerPreference: 'high-performance',
+  },
+  scene: [
+    BootScene,
+    PreloadScene,
+    MenuScene,
+    LevelSelectScene,
+    GameScene,
+    UIScene,
+    PauseScene,
+    ResultScene,
+    SettingsScene,
+    CreditsScene,
+  ],
+};
+
+const game = new Phaser.Game(config);
+game.registry.set('touch', touchControls);
+
+// Browsers require a gesture before audio can start. The menu requests music
+// immediately; it begins on the first tap or key press.
+const unlockAudio = () => audio.unlock();
+window.addEventListener('pointerdown', unlockAudio, { once: true });
+window.addEventListener('keydown', unlockAudio, { once: true });
+window.addEventListener('touchstart', unlockAudio, { once: true, passive: true });
+
+// If initialisation fails, the loading overlay shows a retry state instead of
+// leaving the player on a blank page.
+window.addEventListener('error', (event) => {
+  if (!bootOverlay.finished) bootOverlay.fail(event.error || event.message);
+});
+window.addEventListener('unhandledrejection', (event) => {
+  if (!bootOverlay.finished) bootOverlay.fail(event.reason);
+});
+
+// Keep touch gestures from scrolling or zooming the page while playing.
+document.addEventListener(
+  'touchmove',
+  (event) => {
+    const target = event.target;
+    if (
+      target.closest?.('#touch-controls') ||
+      target.closest?.('#game-container')
+    ) {
+      event.preventDefault();
+    }
+  },
+  { passive: false }
+);
+
+document.addEventListener('contextmenu', (event) => {
+  const target = event.target;
+  if (target.closest?.('#game-container') || target.closest?.('#touch-controls')) {
+    event.preventDefault();
+  }
+});
+
+// Expose for debugging without polluting gameplay modules.
+window.neonEscape = { game, saveManager, audio, input, haptic, bootOverlay };

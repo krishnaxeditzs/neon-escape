@@ -1,0 +1,352 @@
+/* NEON ESCAPE — surrounding page chrome, touch controls and responsive layout. */
+
+:root {
+  color-scheme: dark;
+  --bg-deep: #080b18;
+  --bg-panel: #10152b;
+  --cyan: #39e8ff;
+  --blue: #367bff;
+  --purple: #9d4dff;
+  --magenta: #ff3dae;
+  --green: #43ffb0;
+  --red: #ff416d;
+  --white: #eaf7ff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #0c1330 0%, #080b18 60%, #04060f 100%);
+  font-family: 'Trebuchet MS', 'Segoe UI', Arial, sans-serif;
+  color: var(--white);
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Safe-area padding shrinks the canvas parent, so Phaser's FIT scaling keeps
+   the whole stage inside notches and rounded corners. */
+#game-container {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
+  left: env(safe-area-inset-left);
+}
+
+#game-container canvas {
+  display: block;
+  margin: 0 auto;
+  outline: none;
+  touch-action: none;
+}
+
+/* ------------------------------------------------------------ touch UI --- */
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding:
+    calc(14px + env(safe-area-inset-top))
+    calc(18px + env(safe-area-inset-right))
+    calc(20px + env(safe-area-inset-bottom))
+    calc(18px + env(safe-area-inset-left));
+}
+
+.touch-controls.is-hidden {
+  display: none;
+}
+
+.touch-cluster {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.touch-btn {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid rgba(57, 232, 255, 0.55);
+  background: rgba(9, 16, 34, 0.5);
+  color: var(--cyan);
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-shadow: 0 0 8px rgba(57, 232, 255, 0.8);
+  box-shadow:
+    0 0 18px rgba(57, 232, 255, 0.18),
+    inset 0 0 18px rgba(57, 232, 255, 0.08);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  touch-action: none;
+  cursor: pointer;
+  transition: transform 90ms ease, background 90ms ease, border-color 90ms ease;
+}
+
+.touch-dir {
+  width: 86px;
+  height: 86px;
+  font-size: 24px;
+}
+
+.touch-action {
+  width: 86px;
+  height: 86px;
+  border-color: rgba(157, 77, 255, 0.6);
+  color: var(--white);
+  box-shadow:
+    0 0 20px rgba(157, 77, 255, 0.22),
+    inset 0 0 18px rgba(157, 77, 255, 0.1);
+}
+
+.touch-jump {
+  width: 104px;
+  height: 104px;
+  font-size: 16px;
+  border-color: rgba(57, 232, 255, 0.75);
+}
+
+.touch-dash {
+  width: 80px;
+  height: 80px;
+  font-size: 13px;
+  border-color: rgba(255, 61, 174, 0.65);
+  box-shadow:
+    0 0 20px rgba(255, 61, 174, 0.22),
+    inset 0 0 18px rgba(255, 61, 174, 0.1);
+}
+
+.touch-btn.is-pressed {
+  transform: scale(0.92);
+  background: rgba(57, 232, 255, 0.22);
+  border-color: var(--cyan);
+}
+
+.touch-pause {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.touch-controls.is-hidden .touch-btn {
+  pointer-events: none;
+}
+
+/* -------------------------------------------------------- rotate device --- */
+#rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(24, 39, 80, 0.96), rgba(5, 8, 18, 0.99)),
+    #05080f;
+}
+
+body.touch-device #rotate-overlay {
+  display: none;
+}
+
+/* `touch-device` is only set on touch hardware, so this cannot appear on a
+   desktop that happens to have a narrow window. */
+@media (orientation: portrait) {
+  body.touch-device #rotate-overlay {
+    display: flex;
+  }
+}
+
+.rotate-card {
+  max-width: 340px;
+  padding: 28px 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(57, 232, 255, 0.45);
+  background: rgba(9, 16, 34, 0.8);
+  box-shadow: 0 0 40px rgba(57, 232, 255, 0.12);
+}
+
+.rotate-icon {
+  font-size: 44px;
+  color: var(--cyan);
+  text-shadow: 0 0 18px rgba(57, 232, 255, 0.8);
+  animation: rotatePulse 2.4s ease-in-out infinite;
+}
+
+.rotate-card h2 {
+  margin: 14px 0 8px;
+  font-size: 18px;
+  letter-spacing: 2px;
+  color: var(--white);
+}
+
+.rotate-card p {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #8ea3c9;
+  font-family: Consolas, 'Courier New', monospace;
+}
+
+@keyframes rotatePulse {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(90deg);
+  }
+}
+
+/* ------------------------------------------------ controller notice --- */
+.controller-notice {
+  position: fixed;
+  top: calc(18px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 460px);
+  padding: 10px 18px 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(57, 232, 255, 0.7);
+  background: rgba(6, 14, 28, 0.94);
+  box-shadow:
+    0 0 0 1px rgba(57, 232, 255, 0.12),
+    0 8px 26px rgba(0, 0, 0, 0.5),
+    0 0 22px rgba(57, 232, 255, 0.22);
+  color: var(--white);
+  font-family: Consolas, 'Courier New', monospace;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -14px);
+  transition: opacity 200ms ease-out, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.controller-notice.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.controller-notice__dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 10px rgba(57, 232, 255, 0.9);
+}
+
+.controller-notice__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.controller-notice__title {
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  color: var(--cyan);
+  white-space: nowrap;
+}
+
+.controller-notice__name {
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #9fb3d9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.controller-notice.is-disconnect {
+  border-color: rgba(255, 65, 109, 0.7);
+  box-shadow:
+    0 0 0 1px rgba(255, 65, 109, 0.12),
+    0 8px 26px rgba(0, 0, 0, 0.5),
+    0 0 22px rgba(255, 65, 109, 0.2);
+}
+
+.controller-notice.is-disconnect .controller-notice__dot {
+  background: var(--red);
+  box-shadow: 0 0 10px rgba(255, 65, 109, 0.9);
+}
+
+.controller-notice.is-disconnect .controller-notice__title {
+  color: var(--red);
+}
+
+/* Keyboard focus ring for accessibility of the DOM controls. */
+.touch-btn:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+
+@media (max-width: 740px) {
+  .touch-dir {
+    width: 80px;
+    height: 80px;
+  }
+  .touch-jump {
+    width: 96px;
+    height: 96px;
+  }
+  .touch-dash {
+    width: 76px;
+    height: 76px;
+  }
+}
+
+/* Landscape phones: keep targets generous but leave the middle of the screen
+   clear for gameplay. */
+@media (max-height: 430px) and (orientation: landscape) {
+  .touch-controls {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .touch-cluster {
+    gap: 12px;
+  }
+}
+
+@media (pointer: coarse) {
+  .touch-btn {
+    min-width: 52px;
+    min-height: 52px;
+  }
+}

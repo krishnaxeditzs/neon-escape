@@ -1,0 +1,224 @@
+import Phaser from 'phaser';
+import { GAME_WIDTH, GAME_HEIGHT, FONTS, PALETTE } from '../config/gameConfig.js';
+import NeonButton from '../ui/NeonButton.js';
+import { createMenuBackground } from '../ui/menuBackground.js';
+import { saveManager } from '../systems/SaveManager.js';
+import { audio } from '../systems/AudioManager.js';
+import { input } from '../systems/InputManager.js';
+import { bootOverlay } from '../systems/BootOverlay.js';
+import UINavigator from '../systems/UINavigator.js';
+import { PLAYABLE_LEVEL_COUNT } from '../levels/levelData.js';
+import { getLayout, bindResponsiveResize } from '../ui/ResponsiveUI.js';
+
+const CONTROL_HINTS = {
+  keyboard: 'A / D  MOVE     SPACE  JUMP     SHIFT  DASH     ESC  PAUSE',
+  gamepad: 'STICK / D-PAD  MOVE     A  JUMP     X  DASH     START  PAUSE',
+  touch: 'TOUCH CONTROLS ACTIVE     SWIPE-FREE BUTTONS BELOW',
+};
+
+export default class MenuScene extends Phaser.Scene {
+  constructor() {
+    super('MenuScene');
+  }
+
+  create() {
+    this.transitioning = false;
+    this.cameras.main.fadeIn(380, 8, 11, 24);
+    audio.playMusic('menu');
+    this.bg = createMenuBackground(this);
+
+    const L = getLayout(this);
+    const compact = L.compact;
+
+    this.add
+      .text(GAME_WIDTH / 2, compact ? 40 : 74, '// SYSTEM ONLINE // CORE FAILURE DETECTED', {
+        fontFamily: FONTS.mono,
+        fontSize: `${compact ? Math.round(14 * L.fontScale) : 12}px`,
+        color: '#43FFB0',
+      })
+      .setOrigin(0.5)
+      .setAlpha(0.85);
+
+    const titleSize = compact ? 62 : 88;
+    const titleY = compact ? 112 : 148;
+
+    // Layered logo text for a clean chromatic neon feel.
+    this.add
+      .text(GAME_WIDTH / 2 + 4, titleY + 6, 'NEON ESCAPE', {
+        fontFamily: FONTS.display,
+        fontSize: `${titleSize}px`,
+        color: '#9D4DFF',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5)
+      .setAlpha(0.35);
+    const title = this.add
+      .text(GAME_WIDTH / 2, titleY, 'NEON ESCAPE', {
+        fontFamily: FONTS.display,
+        fontSize: `${titleSize}px`,
+        color: '#EAF7FF',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5)
+      .setShadow(0, 0, '#39E8FF', 26, true, true);
+    this.tweens.add({
+      targets: title,
+      scaleX: 1.015,
+      scaleY: 1.015,
+      duration: 2400,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    this.add
+      .rectangle(GAME_WIDTH / 2, compact ? 156 : 208, compact ? 640 : 520, 2, PALETTE.cyan, 0.5)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.add
+      .text(GAME_WIDTH / 2, compact ? 180 : 232, 'RUN.  JUMP.  SURVIVE.  ESCAPE.', {
+        fontFamily: FONTS.mono,
+        fontSize: `${compact ? 20 : 18}px`,
+        color: '#39E8FF',
+      })
+      .setOrigin(0.5);
+    if (!compact) {
+      this.add
+        .text(GAME_WIDTH / 2, 262, 'THE CORE HAS FALLEN. ONE SMALL UNIT REMAINS.', {
+          fontFamily: FONTS.mono,
+          fontSize: '11px',
+          color: '#8EA3C9',
+        })
+        .setOrigin(0.5);
+    }
+
+    const startIndex = saveManager.nextPlayableIndex(PLAYABLE_LEVEL_COUNT);
+    const buttonW = compact ? 540 : 320;
+    const buttonH = compact ? L.button(56) : 56;
+    const buttonFont = compact ? 24 : 20;
+    const firstY = compact ? 236 : 330;
+    const pitch = compact ? buttonH + 18 : 70;
+
+    const makeButton = (index, label, options) =>
+      new NeonButton(this, GAME_WIDTH / 2, firstY + index * pitch, label, {
+        width: buttonW,
+        height: buttonH,
+        fontSize: buttonFont,
+        ...options,
+      });
+
+    this.buttons = [
+      makeButton(0, 'PLAY', {
+        primary: true,
+        subLabel: `CONTINUE  //  LEVEL ${String(startIndex + 1).padStart(2, '0')}`,
+        onClick: () => this.goTo('GameScene', { level: startIndex }),
+      }),
+      makeButton(1, 'LEVEL SELECT', {
+        onClick: () => this.goTo('LevelSelectScene'),
+      }),
+      makeButton(2, 'SETTINGS', {
+        onClick: () => this.goTo('SettingsScene', { returnTo: 'MenuScene' }),
+      }),
+      makeButton(3, 'CREDITS', {
+        onClick: () => this.goTo('CreditsScene'),
+      }),
+    ];
+    this.buttons.forEach((button) => {
+      if (button.subText && compact) button.subText.setFontSize(Math.round(11 * L.fontScale));
+    });
+
+    this.nav = new UINavigator(this, {
+      items: this.buttons,
+      ignoreMs: 180,
+    });
+    this.buttons.forEach((button, index) => {
+      button.on('pointerover', () => this.nav.focusIndex(index));
+    });
+
+    const stars = saveManager.totalStars();
+    const starsY = compact ? 646 : 52;
+    this.add
+      .text(compact ? GAME_WIDTH / 2 : GAME_WIDTH - 54, starsY, `TOTAL STARS  ${stars} / ${PLAYABLE_LEVEL_COUNT * 3}`, {
+        fontFamily: FONTS.mono,
+        fontSize: `${compact ? Math.round(12 * L.fontScale) : 12}px`,
+        color: '#9fb3d9',
+      })
+      .setOrigin(compact ? 0.5 : 1, 0.5);
+    if (!compact) {
+      this.add
+        .text(GAME_WIDTH - 54, 78, `★ ${saveManager.completedCount()} / 3 SECTORS CLEARED`, {
+          fontFamily: FONTS.mono,
+          fontSize: '10px',
+          color: '#6f82a8',
+        })
+        .setOrigin(1, 0.5);
+    }
+
+    this.controlHint = this.add
+      .text(GAME_WIDTH / 2, compact ? 676 : 628, '', {
+        fontFamily: FONTS.mono,
+        fontSize: `${compact ? Math.round(12 * L.fontScale) : 12}px`,
+        color: '#7d90b6',
+        align: 'center',
+        wordWrap: { width: GAME_WIDTH - 80 },
+      })
+      .setOrigin(0.5);
+    this.add
+      .text(GAME_WIDTH / 2, compact ? 702 : 660, 'KEYBOARD  ·  GAMEPAD  ·  TOUCH', {
+        fontFamily: FONTS.mono,
+        fontSize: `${compact ? Math.round(11 * L.fontScale) : 11}px`,
+        color: '#4f6086',
+      })
+      .setOrigin(0.5);
+
+    // Frame details.
+    this.add.rectangle(GAME_WIDTH / 2, 18, GAME_WIDTH - 48, 1, PALETTE.cyan, 0.2);
+    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT - 18, GAME_WIDTH - 48, 1, PALETTE.magenta, 0.2);
+    if (!compact) {
+      this.add
+        .text(40, GAME_HEIGHT - 42, 'NEON ESCAPE  //  FIRST DRAFT v1.0', {
+          fontFamily: FONTS.mono,
+          fontSize: '10px',
+          color: '#44526f',
+        })
+        .setOrigin(0, 0.5);
+    }
+
+    this.updateControlHint();
+    this.deviceHandler = () => this.updateControlHint();
+    input.on('devicechange', this.deviceHandler);
+
+    bindResponsiveResize(this);
+
+    this.events.once('shutdown', () => {
+      input.off('devicechange', this.deviceHandler);
+      this.nav?.dispose();
+    });
+
+    // The menu is the first playable scene: release the HTML loader now.
+    bootOverlay.ready();
+  }
+
+  updateControlHint() {
+    if (!this.controlHint) return;
+    const hint = CONTROL_HINTS[input.lastDevice] || CONTROL_HINTS.keyboard;
+    if (this.controlHint.text !== hint) this.controlHint.setText(hint);
+  }
+
+  goTo(sceneKey, data) {
+    if (this.transitioning) return;
+    this.transitioning = true;
+    this.nav?.dispose();
+    this.buttons.forEach((button) => button.setFocused(false));
+    this.cameras.main.fadeOut(240, 8, 11, 24);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      this.scene.start(sceneKey, data);
+    });
+  }
+
+  update(time, delta) {
+    input.update();
+    this.bg.update(time, delta);
+    this.nav.update(delta);
+    input.endFrame();
+  }
+}
