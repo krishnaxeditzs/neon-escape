@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PALETTE, FONTS } from '../config/gameConfig.js';
+import { PALETTE, FONTS, GAME_WIDTH, GAME_HEIGHT } from '../config/gameConfig.js';
 import { audio } from '../systems/AudioManager.js';
 
 /**
@@ -74,6 +74,44 @@ export default class NeonButton extends Phaser.GameObjects.Container {
     // must never discard an active press.
     this.activePointer = null;
     this.activePointerId = null;
+    this.activeNativePointerId = null;
+    this.canvas = this.scene.sys.game.canvas;
+
+    // Native Pointer Events are a fallback for mobile browsers that cancel or
+    // retarget a gesture before Phaser's normal Game Object pointerup arrives.
+    this._handleNativePointerUp = (event) => {
+      if (
+        this.activeNativePointerId === null ||
+        event.pointerId !== this.activeNativePointerId
+      ) {
+        return;
+      }
+
+      const rect = this.canvas?.getBoundingClientRect();
+      if (!rect?.width || !rect?.height) {
+        this.clearPress();
+        return;
+      }
+
+      const pointer = {
+        id: this.activePointerId,
+        worldX: ((event.clientX - rect.left) / rect.width) * GAME_WIDTH,
+        worldY: ((event.clientY - rect.top) / rect.height) * GAME_HEIGHT,
+      };
+      this.finishPointer(pointer);
+    };
+
+    this._handleNativePointerCancel = (event) => {
+      if (event.pointerId === this.activeNativePointerId) this.clearPress();
+    };
+
+    this._handleWindowBlur = () => {
+      if (this.activePointer) this.clearPress();
+    };
+
+    this.canvas?.addEventListener('pointerup', this._handleNativePointerUp, true);
+    this.canvas?.addEventListener('pointercancel', this._handleNativePointerCancel, true);
+    window.addEventListener('blur', this._handleWindowBlur);
 
     this.on('pointerover', () => {
       if (!this.enabled) return;
@@ -93,14 +131,15 @@ export default class NeonButton extends Phaser.GameObjects.Container {
     this.on('pointerdown', (pointer) => {
       if (!this.enabled || this.activePointerId !== null) return;
       this.activePointer = pointer;
-      this.activePointerId = pointer.id ?? pointer.event?.pointerId ?? 0;
+      this.activePointerId = pointer.id ?? 0;
+      this.activeNativePointerId = pointer.event?.pointerId ?? null;
       this.pressed = true;
 
       // Pointer capture keeps the browser delivering this finger's release to
       // the game canvas even when it drifts a little outside the button.
-      const pointerId = pointer.event?.pointerId;
-      const canvas = this.scene.sys.game.canvas;
-      if (pointerId !== undefined && canvas?.setPointerCapture) {
+      const pointerId = this.activeNativePointerId;
+      const canvas = this.canvas;
+      if (pointerId !== null && canvas?.setPointerCapture) {
         try {
           canvas.setPointerCapture(pointerId);
         } catch (error) {
@@ -151,6 +190,7 @@ export default class NeonButton extends Phaser.GameObjects.Container {
   clearPress() {
     this.activePointer = null;
     this.activePointerId = null;
+    this.activeNativePointerId = null;
     this.pressed = false;
     this.resetScale();
     this.refreshVisual();
@@ -279,7 +319,12 @@ export default class NeonButton extends Phaser.GameObjects.Container {
       this.scene.input.off('pointerup', this._handleScenePointerUp);
       this.scene.input.off('pointerupoutside', this._handleScenePointerUpOutside);
     }
+    this.canvas?.removeEventListener('pointerup', this._handleNativePointerUp, true);
+    this.canvas?.removeEventListener('pointercancel', this._handleNativePointerCancel, true);
+    window.removeEventListener('blur', this._handleWindowBlur);
     this.activePointer = null;
+    this.activePointerId = null;
+    this.activeNativePointerId = null;
     super.destroy(fromScene);
   }
 }
