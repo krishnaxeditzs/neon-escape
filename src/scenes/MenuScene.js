@@ -160,6 +160,27 @@ export default class MenuScene extends Phaser.Scene {
         .setOrigin(1, 0.5);
     }
 
+    // Independent audio toggle: it stays out of the keyboard/gamepad menu
+    // focus order but remains a full-size touch target on mobile.
+    this.musicMuteButton = new NeonButton(
+      this,
+      compact ? 132 : 126,
+      compact ? 42 : 52,
+      '',
+      {
+        width: compact ? 184 : 164,
+        height: compact ? 58 : 46,
+        fontSize: compact ? 14 : 13,
+        accent: PALETTE.green,
+        onClick: () => {
+          const muted = audio.toggleMusicMuted();
+          saveManager.updateSettings({ musicMuted: muted });
+          this.refreshMusicMuteButton();
+        },
+      }
+    );
+    this.refreshMusicMuteButton();
+
     this.controlHint = this.add
       .text(GAME_WIDTH / 2, compact ? 654 : 628, '', {
         fontFamily: FONTS.mono,
@@ -203,6 +224,13 @@ export default class MenuScene extends Phaser.Scene {
 
     // The menu is the first playable scene: release the HTML loader now.
     bootOverlay.ready();
+  }
+
+  refreshMusicMuteButton() {
+    if (!this.musicMuteButton) return;
+    const muted = audio.isMusicMuted;
+    this.musicMuteButton.setLabel(muted ? '♫ MUSIC OFF' : '♫ MUSIC ON');
+    this.musicMuteButton.setAccent(muted ? PALETTE.magenta : PALETTE.green);
   }
 
   updateControlHint() {
