@@ -109,8 +109,10 @@ export class TouchControls {
   }
 
   releaseAll() {
-    this.buttons.forEach(({ button, action, activePointerId }) => {
-      const pointerId = activePointerId;
+    this.buttons.forEach((binding) => {
+      const { button, action } = binding;
+      const pointerId = binding.activePointerId;
+
       if (pointerId !== null) {
         try {
           if (button.hasPointerCapture?.(pointerId)) button.releasePointerCapture(pointerId);
@@ -118,8 +120,8 @@ export class TouchControls {
           // The control may already have lost capture during a browser gesture.
         }
       }
-      const binding = this.buttons.find((item) => item.button === button);
-      if (binding) binding.activePointerId = null;
+
+      binding.activePointerId = null;
       button.classList.remove('is-pressed');
       this.input.virtualUp(action);
     });
