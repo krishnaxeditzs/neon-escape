@@ -39,7 +39,7 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlpha(0.85);
 
-    const titleSize = compact ? 62 : 88;
+    const titleSize = compact ? 68 : 88;
     const titleY = compact ? 112 : 148;
 
     // Layered logo text for a clean chromatic neon feel.
@@ -92,11 +92,16 @@ export default class MenuScene extends Phaser.Scene {
     }
 
     const startIndex = saveManager.nextPlayableIndex(PLAYABLE_LEVEL_COUNT);
-    const buttonW = compact ? 540 : 320;
-    const buttonH = compact ? L.button(56) : 56;
-    const buttonFont = compact ? 24 : 20;
-    const firstY = compact ? 236 : 330;
-    const pitch = compact ? buttonH + 18 : 70;
+    // Compact layouts need wider buttons and a predictable vertical rhythm.
+    // Size the hit target against the actual FIT scale, while keeping the four
+    // menu actions clear of the footer even on short landscape phone screens.
+    const buttonW = compact ? 760 : 320;
+    const buttonH = compact
+      ? Math.round(Math.max(76, Math.min(100, 64 / Math.max(L.fit, 0.01))))
+      : 56;
+    const buttonFont = compact ? Math.round(24 * L.fontScale) : 20;
+    const firstY = compact ? 230 : 330;
+    const pitch = compact ? buttonH + 12 : 70;
 
     const makeButton = (index, label, options) =>
       new NeonButton(this, GAME_WIDTH / 2, firstY + index * pitch, label, {
@@ -135,14 +140,16 @@ export default class MenuScene extends Phaser.Scene {
     });
 
     const stars = saveManager.totalStars();
-    const starsY = compact ? 646 : 52;
+    // Keep the progress counter in the top-right on compact screens. Placing it
+    // beside Credits caused a visible overlap on short landscape viewports.
+    const starsY = compact ? 42 : 52;
     this.add
-      .text(compact ? GAME_WIDTH / 2 : GAME_WIDTH - 54, starsY, `TOTAL STARS  ${stars} / ${PLAYABLE_LEVEL_COUNT * 3}`, {
+      .text(GAME_WIDTH - 48, starsY, `TOTAL STARS  ${stars} / ${PLAYABLE_LEVEL_COUNT * 3}`, {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(12 * L.fontScale) : 12}px`,
         color: '#9fb3d9',
       })
-      .setOrigin(compact ? 0.5 : 1, 0.5);
+      .setOrigin(1, 0.5);
     if (!compact) {
       this.add
         .text(GAME_WIDTH - 54, 78, `★ ${saveManager.completedCount()} / 3 SECTORS CLEARED`, {
@@ -154,19 +161,19 @@ export default class MenuScene extends Phaser.Scene {
     }
 
     this.controlHint = this.add
-      .text(GAME_WIDTH / 2, compact ? 676 : 628, '', {
+      .text(GAME_WIDTH / 2, compact ? 654 : 628, '', {
         fontFamily: FONTS.mono,
-        fontSize: `${compact ? Math.round(12 * L.fontScale) : 12}px`,
-        color: '#7d90b6',
+        fontSize: `${compact ? Math.round(13 * L.fontScale) : 12}px`,
+        color: '#9aadd0',
         align: 'center',
         wordWrap: { width: GAME_WIDTH - 80 },
       })
       .setOrigin(0.5);
     this.add
-      .text(GAME_WIDTH / 2, compact ? 702 : 660, 'KEYBOARD  ·  GAMEPAD  ·  TOUCH', {
+      .text(GAME_WIDTH / 2, compact ? 684 : 660, 'KEYBOARD  ·  GAMEPAD  ·  TOUCH', {
         fontFamily: FONTS.mono,
-        fontSize: `${compact ? Math.round(11 * L.fontScale) : 11}px`,
-        color: '#4f6086',
+        fontSize: `${compact ? Math.round(12 * L.fontScale) : 11}px`,
+        color: '#7386ad',
       })
       .setOrigin(0.5);
 
