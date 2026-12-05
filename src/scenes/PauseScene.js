@@ -17,6 +17,10 @@ export default class PauseScene extends Phaser.Scene {
   }
 
   create() {
+    // Pause the soundtrack together with gameplay. SFX remain available for
+    // pause-menu interaction, and the same track resumes from its next beat.
+    audio.pauseMusic();
+
     const L = getLayout(this);
     const compact = L.compact;
 
@@ -101,6 +105,7 @@ export default class PauseScene extends Phaser.Scene {
 
   resumeGame() {
     const gameScene = this.scene.get('GameScene');
+    audio.resumeMusic();
     gameScene.resumeFromPause();
     this.nav?.dispose();
     this.scene.resume('GameScene');
