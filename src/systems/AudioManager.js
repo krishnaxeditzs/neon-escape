@@ -51,12 +51,14 @@ class AudioManager {
     this.musicBus = null;
     this.sfxBus = null;
     this.noiseBuffer = null;
-    this.settings = { master: 0.8, music: 0.55, sfx: 0.8 };
+    this.settings = { master: 0.8, music: 0.55, sfx: 0.8, musicMuted: false };
     this.track = null;
     this.timer = null;
     this.nextTime = 0;
     this.step = 0;
     this.pendingTrack = null;
+    this.musicMuted = false;
+    this.musicPaused = false;
     this.failed = false;
   }
 
@@ -142,14 +144,54 @@ class AudioManager {
   applyVolumes() {
     if (!this.ctx) return;
     const { master, music, sfx } = this.settings;
-    this.master.gain.value = master * 0.9;
-    this.musicBus.gain.value = music * 0.34;
-    this.sfxBus.gain.value = sfx * 0.6;
+    const now = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(master * 0.9, now, 0.02);
+    const musicLevel = this.musicMuted || this.musicPaused ? 0 : music * 0.34;
+    this.musicBus.gain.setTargetAtTime(musicLevel, now, 0.025);
+    this.sfxBus.gain.setTargetAtTime(sfx * 0.6, now, 0.02);
   }
 
   configure(settings) {
     if (!settings) return;
     this.settings = { ...this.settings, ...settings };
+    this.musicMuted = Boolean(this.settings.musicMuted);
+    this.applyVolumes();
+  }
+
+  get isMusicMuted() {
+    return this.musicMuted;
+  }
+
+  setMusicMuted(muted) {
+    this.musicMuted = Boolean(muted);
+    this.settings.musicMuted = this.musicMuted;
+    this.applyVolumes();
+    return this.musicMuted;
+  }
+
+  toggleMusicMuted() {
+    return this.setMusicMuted(!this.musicMuted);
+  }
+
+  pauseMusic() {
+    this.musicPaused = true;
+    if (this.timer) window.clearInterval(this.timer);
+    this.timer = null;
+    // Keep the current track and step so Resume can continue from this point.
+    this.applyVolumes();
+  }
+
+  resumeMusic() {
+    this.musicPaused = false;
+    if (this.ctx?.state === 'running' && this.track) {
+      this.nextTime = this.ctx.currentTime + 0.06;
+      if (!this.timer) {
+        this.timer = window.setInterval(() => this.schedule(), 90);
+        this.schedule();
+      }
+    } else if (this.pendingTrack) {
+      this.resume();
+    }
     this.applyVolumes();
   }
 
@@ -164,6 +206,10 @@ class AudioManager {
   // ---------------------------------------------------------------- music ---
   playMusic(name) {
     if (!TRACKS[name]) return;
+    // A scene requesting a track is an intentional transition back into
+    // playback (for example Restart or returning to the main menu).
+    this.musicPaused = false;
+
     if (!this.ctx) {
       this.pendingTrack = name;
       this.bindUnlock();
@@ -175,13 +221,21 @@ class AudioManager {
       this.resume();
       return;
     }
-    if (this.track === name && this.timer) return;
-    this.stopMusic();
-    this.track = name;
-    this.step = 0;
+
+    if (this.track !== name) {
+      this.stopMusic();
+      this.track = name;
+      this.step = 0;
+    }
+    if (this.timer) {
+      this.applyVolumes();
+      return;
+    }
+
     this.nextTime = this.ctx.currentTime + 0.06;
     this.timer = window.setInterval(() => this.schedule(), 90);
     this.schedule();
+    this.applyVolumes();
   }
 
   stopMusic() {
