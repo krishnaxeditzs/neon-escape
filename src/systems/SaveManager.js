@@ -15,6 +15,7 @@ export function defaultSave() {
     settings: {
       master: 0.8,
       music: 0.55,
+      musicMuted: false,
       sfx: 0.8,
       effects: true,
       shake: true,
@@ -73,6 +74,7 @@ class SaveManager {
     const settings = {
       master: clamp(parsed.settings?.master, 0, 1, base.settings.master),
       music: clamp(parsed.settings?.music, 0, 1, base.settings.music),
+      musicMuted: Boolean(parsed.settings?.musicMuted),
       sfx: clamp(parsed.settings?.sfx, 0, 1, base.settings.sfx),
       effects: parsed.settings?.effects !== false,
       shake: parsed.settings?.shake !== false,
