@@ -65,6 +65,16 @@ class InputManager {
     this.stickAxis = 0;
     this.attached = false;
     this.handlers = new Map();
+    this.gamepadFrame = 0;
+    this.gamepadPolling = false;
+    this.gamepadRaf = 0;
+    this.lastGamepadSnapshot = [];
+    this.pollBoundGamepads = () => {
+      this.gamepadRaf = 0;
+      if (!this.gamepadPolling) return;
+      if (typeof document === 'undefined' || !document.hidden) this.pollGamepad();
+      this.gamepadRaf = requestAnimationFrame(this.pollBoundGamepads);
+    };
 
     ACTIONS.forEach((action) => {
       this.state[action] = false;
@@ -123,6 +133,11 @@ class InputManager {
     window.addEventListener('focus', this.onFocus);
     window.addEventListener('gamepadconnected', this.onGamepadConnected);
     window.addEventListener('gamepaddisconnected', this.onGamepadDisconnected);
+
+    // Start a single global polling loop. Controller input must keep working
+    // through Phaser scene changes, overlays and pause/resume transitions.
+    this.startGamepadPolling();
+    this.pollGamepad();
   }
 
   detach() {
@@ -134,6 +149,7 @@ class InputManager {
     window.removeEventListener('focus', this.onFocus);
     window.removeEventListener('gamepadconnected', this.onGamepadConnected);
     window.removeEventListener('gamepaddisconnected', this.onGamepadDisconnected);
+    this.stopGamepadPolling();
   }
 
   handleKeyDown(event) {
@@ -163,6 +179,20 @@ class InputManager {
     });
     this.stickAxis = 0;
     this.recompute();
+  }
+
+  startGamepadPolling() {
+    if (this.gamepadPolling || typeof requestAnimationFrame !== 'function') return;
+    this.gamepadPolling = true;
+    this.gamepadRaf = requestAnimationFrame(this.pollBoundGamepads);
+  }
+
+  stopGamepadPolling() {
+    this.gamepadPolling = false;
+    if (this.gamepadRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.gamepadRaf);
+    }
+    this.gamepadRaf = 0;
   }
 
   // ------------------------------------------------------------ gamepad ---
@@ -205,19 +235,21 @@ class InputManager {
     if (index === undefined || index === null) return;
     const info = this.pads.get(index);
     if (!info) return;
+
+    const wasActive = this.activePadIndex === index;
     this.pads.delete(index);
-    if (this.activePadIndex === index) {
+
+    if (wasActive) {
       this.activePadIndex = this.pads.size ? this.pads.keys().next().value : null;
+      this.clearPadState();
+      this.recompute();
     }
-    ACTIONS.forEach((action) => {
-      this.padState[action] = false;
-    });
-    this.stickAxis = 0;
+
     this.gamepadActive = this.pads.size > 0;
     this.gamepadName = this.controllerName;
-    this.recompute();
     if (this.pads.size === 0) this.setDevice(this.lastNonPadDevice);
-    else this.setDevice('gamepad');
+    else if (wasActive) this.setDevice('gamepad');
+
     if (announce) {
       this.emit('controller:disconnected', {
         index,
@@ -245,7 +277,7 @@ class InputManager {
     return axisActive || buttonActive;
   }
 
-  /** Hot-plug polling: also works when a controller was connected before page load. */
+  /** Hot-plug polling. Runs independently of scene updates. */
   pollGamepad() {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
 
@@ -256,6 +288,7 @@ class InputManager {
       return;
     }
 
+    this.lastGamepadSnapshot = snapshot;
     const connected = snapshot.filter((pad) => pad && pad.connected);
     const seen = new Set();
 
@@ -268,36 +301,38 @@ class InputManager {
         record.missingPolls = 0;
         record.mapping = pad.mapping || record.mapping || 'generic';
       }
-
-      // If another connected controller is actually used, make it active.
-      if (this.padHasActivity(pad) && pad.index !== this.activePadIndex) {
-        this.activePadIndex = pad.index;
-        this.clearPadState();
-        this.recompute();
-      }
     }
 
-    // Some browsers briefly return an empty slot during focus changes.
-    // Require three missed polls before treating that as a real disconnect.
+    // Do not switch active pads based on a random, unselected controller's
+    // stick drift. Switch only when a button is pressed or a stick is moved
+    // decisively beyond the navigation deadzone.
+    const activeCandidate = connected
+      .filter((pad) => this.padHasActivity(pad))
+      .sort((a, b) => {
+        const aTime = this.pads.get(a.index)?.lastActivityAt || 0;
+        const bTime = this.pads.get(b.index)?.lastActivityAt || 0;
+        return bTime - aTime;
+      })[0];
+
+    if (activeCandidate && activeCandidate.index !== this.activePadIndex) {
+      this.activePadIndex = activeCandidate.index;
+      this.clearPadState();
+      this.recompute();
+    }
+
+    // Ignore one/two empty slots caused by short browser focus transitions.
     for (const [index, record] of [...this.pads.entries()]) {
       if (seen.has(index)) continue;
       record.missingPolls = (record.missingPolls || 0) + 1;
       if (record.missingPolls >= 3) this.removePad(index, true);
     }
 
-    let active = connected.find((pad) => pad.index === this.activePadIndex) || null;
-    if (!active && connected.length) {
-      active = connected.find((pad) => this.padHasActivity(pad)) || connected[0];
-      this.activePadIndex = active.index;
-      this.clearPadState();
-      this.recompute();
-    }
-
-    this.gamepadActive = this.pads.size > 0;
+    const active = connected.find((pad) => pad.index === this.activePadIndex) || null;
+    this.gamepadActive = connected.length > 0;
     this.gamepadName = this.controllerName;
 
     if (!active) {
-      if (Object.values(this.padState).some(Boolean)) {
+      if (Object.values(this.padState).some(Boolean) || this.stickAxis !== 0) {
         this.clearPadState();
         this.recompute();
       }
@@ -311,20 +346,19 @@ class InputManager {
     const axes = pad.axes || [];
     const axisX = Number(axes[0]) || 0;
     const axisY = Number(axes[1]) || 0;
-
-    // Use the standard Gamepad layout, which is also the safest fallback when
-    // a Bluetooth controller reports an empty mapping string. Read both digital
-    // pressed flags and analog trigger values.
     const button = (index) => {
       const item = pad.buttons?.[index];
       return Boolean(item?.pressed) || Number(item?.value || 0) > 0.55;
     };
 
+    // Standard mapping (the browser's normalized Xbox / PlayStation layout):
+    // 0 south, 1 east, 2 west, 4/5 bumpers, 6/7 triggers,
+    // 8 select, 9 start, 12-15 D-pad.
     const next = {
       left: axisX < -DEADZONE || button(14),
       right: axisX > DEADZONE || button(15),
       jump: button(0),
-      dash: button(2) || button(5) || button(7),
+      dash: button(2) || button(4) || button(5) || button(7),
       interact: button(1),
       pause: button(9),
       up: button(12) || axisY < -AXIS_TRIGGER,
@@ -350,6 +384,24 @@ class InputManager {
       this.padState[action] = value;
     });
     if (changed) this.recompute();
+  }
+
+  /** Return raw browser Gamepad values for support/debugging. */
+  getGamepadDiagnostics() {
+    return this.lastGamepadSnapshot
+      .filter((pad) => pad && pad.connected)
+      .map((pad) => ({
+        index: pad.index,
+        id: pad.id,
+        mapping: pad.mapping || 'generic',
+        axes: Array.from(pad.axes || []).map((value) => Number(Number(value).toFixed(2))),
+        buttons: Array.from(pad.buttons || []).map((item, index) => ({
+          index,
+          pressed: Boolean(item?.pressed),
+          value: Number(Number(item?.value || 0).toFixed(2)),
+        })).filter((item) => item.pressed || item.value > 0.05),
+        active: pad.index === this.activePadIndex,
+      }));
   }
 
   /** Combine keyboard + virtual touch + gamepad into one state. */
@@ -389,7 +441,8 @@ class InputManager {
    * instant key-up handling.
    */
   update() {
-    this.pollGamepad();
+    // Gamepad polling is global (startGamepadPolling); scenes only rebuild the
+    // merged state before consuming edge presses.
     this.recompute();
   }
 
