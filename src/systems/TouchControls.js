@@ -27,25 +27,60 @@ export class TouchControls {
   bind() {
     if (!this.root) return;
     this.root.querySelectorAll('[data-action]').forEach((button) => {
-      const action = button.dataset.action;
-      const press = (event) => {
+      const binding = {
+        button,
+        action: button.dataset.action,
+        activePointerId: null,
+        press: null,
+        release: null,
+      };
+
+      binding.press = (event) => {
         event.preventDefault();
-        if (!this.enabled) return;
+        if (!this.enabled || binding.activePointerId !== null) return;
+
+        binding.activePointerId = event.pointerId ?? 0;
+        try {
+          button.setPointerCapture?.(binding.activePointerId);
+        } catch (error) {
+          // Pointer capture is optional; the window-level release listener
+          // below is the fallback for browsers that do not support it.
+        }
+
         button.classList.add('is-pressed');
-        this.input.virtualDown(action);
+        this.input.virtualDown(binding.action);
       };
-      const release = (event) => {
-        event.preventDefault();
+
+      binding.release = (event) => {
+        if (binding.activePointerId === null) return;
+        if (
+          event?.pointerId !== undefined &&
+          event.pointerId !== binding.activePointerId
+        ) {
+          return;
+        }
+
+        binding.activePointerId = null;
         button.classList.remove('is-pressed');
-        this.input.virtualUp(action);
+        this.input.virtualUp(binding.action);
       };
-      button.addEventListener('pointerdown', press);
-      button.addEventListener('pointerup', release);
-      button.addEventListener('pointercancel', release);
-      button.addEventListener('pointerleave', release);
+
+      button.addEventListener('pointerdown', binding.press);
+      button.addEventListener('pointerup', binding.release);
+      button.addEventListener('pointercancel', binding.release);
+      button.addEventListener('lostpointercapture', binding.release);
       button.addEventListener('contextmenu', (event) => event.preventDefault());
-      this.buttons.push({ button, action, press, release });
+      this.buttons.push(binding);
     });
+
+    // Releasing outside the button still clears the held action. Unlike the
+    // old pointerleave handler, a slight finger drift no longer releases a
+    // movement/jump/dash input mid-gesture.
+    this.windowReleaseHandler = (event) => {
+      this.buttons.forEach(({ release }) => release(event));
+    };
+    window.addEventListener('pointerup', this.windowReleaseHandler);
+    window.addEventListener('pointercancel', this.windowReleaseHandler);
   }
 
   setMode(mode) {
@@ -74,7 +109,17 @@ export class TouchControls {
   }
 
   releaseAll() {
-    this.buttons.forEach(({ button, action }) => {
+    this.buttons.forEach(({ button, action, activePointerId }) => {
+      const pointerId = activePointerId;
+      if (pointerId !== null) {
+        try {
+          if (button.hasPointerCapture?.(pointerId)) button.releasePointerCapture(pointerId);
+        } catch (error) {
+          // The control may already have lost capture during a browser gesture.
+        }
+      }
+      const binding = this.buttons.find((item) => item.button === button);
+      if (binding) binding.activePointerId = null;
       button.classList.remove('is-pressed');
       this.input.virtualUp(action);
     });
@@ -86,8 +131,12 @@ export class TouchControls {
       button.removeEventListener('pointerdown', press);
       button.removeEventListener('pointerup', release);
       button.removeEventListener('pointercancel', release);
-      button.removeEventListener('pointerleave', release);
+      button.removeEventListener('lostpointercapture', release);
     });
+    if (this.windowReleaseHandler) {
+      window.removeEventListener('pointerup', this.windowReleaseHandler);
+      window.removeEventListener('pointercancel', this.windowReleaseHandler);
+    }
     this.buttons = [];
   }
 }
