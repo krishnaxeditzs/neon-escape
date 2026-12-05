@@ -111,10 +111,63 @@ export default class LevelSelectScene extends Phaser.Scene {
         this.refreshInfo();
         audio.sfx('uiHover');
       });
-      container.on('pointerup', () => this.attemptStart(i));
+      // A sector activates only from the same pointer that started on it.
+      // This prevents a drag/release over another tile from being mistaken for
+      // a tap, while allowing a few pixels of finger drift on touch screens.
+      container.on('pointerdown', (pointer) => {
+        if (this.transitioning || this.activeNodePress) return;
+        this.activeNodePress = { pointerId: pointer.id, index: i };
+
+        const pointerId = pointer.event?.pointerId;
+        const canvas = this.sys.game.canvas;
+        if (pointerId !== undefined && canvas?.setPointerCapture) {
+          try {
+            canvas.setPointerCapture(pointerId);
+          } catch (error) {
+            // Capture is best-effort; scene-level pointerup still handles taps.
+          }
+        }
+      });
 
       this.nodes.push({ index: i, container, bg, number, lock, soon, stars: starImages, world });
     }
+
+    this.nodePointerUpHandler = (pointer, currentlyOver = []) => {
+      const active = this.activeNodePress;
+      if (!active || pointer?.id !== active.pointerId) return;
+      this.activeNodePress = null;
+
+      const node = this.nodes[active.index];
+      if (!node) return;
+      let releasedOnNode = currentlyOver.includes(node.container);
+
+      const x = pointer?.worldX;
+      const y = pointer?.worldY;
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        const bounds = node.container.getBounds();
+        const displayScaleX = Math.max(0.1, this.scale?.displayScale?.x || 1);
+        const displayScaleY = Math.max(0.1, this.scale?.displayScale?.y || displayScaleX);
+        const toleranceX = Math.min(48, 20 / displayScaleX);
+        const toleranceY = Math.min(48, 20 / displayScaleY);
+        releasedOnNode ||= (
+          x >= bounds.left - toleranceX &&
+          x <= bounds.right + toleranceX &&
+          y >= bounds.top - toleranceY &&
+          y <= bounds.bottom + toleranceY
+        );
+      }
+
+      if (releasedOnNode) this.attemptStart(active.index);
+    };
+
+    this.nodePointerCancelHandler = (pointer) => {
+      if (pointer?.id === this.activeNodePress?.pointerId) {
+        this.activeNodePress = null;
+      }
+    };
+
+    this.input.on('pointerup', this.nodePointerUpHandler);
+    this.input.on('pointerupoutside', this.nodePointerCancelHandler);
 
     this.worldLabels = WORLDS.map((world, row) => {
       const y = GRID_Y + row * ROW_SPACING;
@@ -171,7 +224,12 @@ export default class LevelSelectScene extends Phaser.Scene {
 
     bindResponsiveResize(this);
 
-    this.events.once('shutdown', () => this.nav?.dispose());
+    this.events.once('shutdown', () => {
+      this.nav?.dispose();
+      this.input.off('pointerup', this.nodePointerUpHandler);
+      this.input.off('pointerupoutside', this.nodePointerCancelHandler);
+      this.activeNodePress = null;
+    });
   }
 
   isAuthored(index) {
