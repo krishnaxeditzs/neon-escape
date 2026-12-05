@@ -3,8 +3,8 @@
  * All tuning values live here so levels and gameplay stay data-driven.
  */
 
-export const GAME_WIDTH = 1280;
-export const GAME_HEIGHT = 720;
+export const GAME_WIDTH = 1920;
+export const GAME_HEIGHT = 1080;
 
 export const PALETTE = {
   bgDeep: 0x080b18,
