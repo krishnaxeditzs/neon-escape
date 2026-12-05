@@ -12,6 +12,7 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 const EVENT_TUNING = {
+  ui: { level: 0.08, strong: 0.12, weak: 0.35, cooldown: 65 },
   jump: { level: 0.15, strong: 0.35, weak: 0.5, cooldown: 85 },
   doubleJump: { level: 0.22, strong: 0.45, weak: 0.65, cooldown: 110, pulse: 'double' },
   land: { level: 0.18, strong: 0.7, weak: 0.25, cooldown: 110 },

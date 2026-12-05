@@ -154,6 +154,9 @@ class InputManager {
 
   releaseAll() {
     this.keysDown.clear();
+    // Discard unconsumed edge presses when the app loses focus. Otherwise a
+    // press queued just before an Android app switch can fire on return.
+    this.pressed.clear();
     ACTIONS.forEach((action) => {
       this.virtual[action] = false;
       this.padState[action] = false;

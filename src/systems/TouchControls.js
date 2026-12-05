@@ -13,6 +13,7 @@ export class TouchControls {
     this.enabled = this.isTouchDevice();
     this.visible = false;
     this.mode = 'auto';
+    this.wasVisibleBeforeDisable = false;
     this.bind();
   }
 
@@ -26,67 +27,77 @@ export class TouchControls {
 
   bind() {
     if (!this.root) return;
-    this.root.querySelectorAll('[data-action]').forEach((button) => {
+
+    this.buttons = [...this.root.querySelectorAll('[data-action]')].map((button) => {
       const binding = {
         button,
         action: button.dataset.action,
         activePointerId: null,
         press: null,
-        release: null,
       };
 
       binding.press = (event) => {
+        if (!this.enabled || !this.visible || binding.activePointerId !== null) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+
         event.preventDefault();
-        if (!this.enabled || binding.activePointerId !== null) return;
-
         binding.activePointerId = event.pointerId ?? 0;
-        try {
-          button.setPointerCapture?.(binding.activePointerId);
-        } catch (error) {
-          // Pointer capture is optional; the window-level release listener
-          // below is the fallback for browsers that do not support it.
-        }
-
         button.classList.add('is-pressed');
         this.input.virtualDown(binding.action);
       };
 
-      binding.release = (event) => {
-        if (binding.activePointerId === null) return;
-        if (
-          event?.pointerId !== undefined &&
-          event.pointerId !== binding.activePointerId
-        ) {
-          return;
-        }
-
-        binding.activePointerId = null;
-        button.classList.remove('is-pressed');
-        this.input.virtualUp(binding.action);
-      };
-
-      button.addEventListener('pointerdown', binding.press);
-      button.addEventListener('pointerup', binding.release);
-      button.addEventListener('pointercancel', binding.release);
-      button.addEventListener('lostpointercapture', binding.release);
-      button.addEventListener('contextmenu', (event) => event.preventDefault());
-      this.buttons.push(binding);
+      button.addEventListener('pointerdown', binding.press, { passive: false });
+      button.addEventListener('contextmenu', this.preventContextMenu);
+      return binding;
     });
 
-    // Releasing outside the button still clears the held action. Unlike the
-    // old pointerleave handler, a slight finger drift no longer releases a
-    // movement/jump/dash input mid-gesture.
+    // Pointer-up is observed once at window level. This keeps held movement
+    // alive during finger drift and still releases it if the pointer ends over
+    // a different control or outside the original button.
     this.windowReleaseHandler = (event) => {
-      this.buttons.forEach(({ release }) => release(event));
+      this.buttons.forEach((binding) => this.releaseBinding(binding, event));
     };
+    this.windowBlurHandler = () => this.releaseAll();
+    this.visibilityHandler = () => {
+      if (document.hidden) this.releaseAll();
+    };
+
     window.addEventListener('pointerup', this.windowReleaseHandler);
     window.addEventListener('pointercancel', this.windowReleaseHandler);
+    window.addEventListener('blur', this.windowBlurHandler);
+    document.addEventListener('visibilitychange', this.visibilityHandler);
+  }
+
+  preventContextMenu(event) {
+    event.preventDefault();
+  }
+
+  releaseBinding(binding, event) {
+    if (binding.activePointerId === null) return;
+    if (
+      event?.pointerId !== undefined &&
+      event.pointerId !== binding.activePointerId
+    ) {
+      return;
+    }
+
+    binding.activePointerId = null;
+    binding.button.classList.remove('is-pressed');
+    this.input.virtualUp(binding.action);
   }
 
   setMode(mode) {
+    const wasVisible = this.visible;
     this.mode = mode;
     this.enabled = mode === 'on' ? true : mode === 'off' ? false : this.isTouchDevice();
-    if (!this.enabled) this.hide();
+
+    if (!this.enabled) {
+      this.wasVisibleBeforeDisable = this.wasVisibleBeforeDisable || wasVisible;
+      this.hide();
+    } else if (wasVisible || this.wasVisibleBeforeDisable) {
+      this.wasVisibleBeforeDisable = false;
+      this.show();
+    }
   }
 
   get shouldShow() {
@@ -110,35 +121,22 @@ export class TouchControls {
 
   releaseAll() {
     this.buttons.forEach((binding) => {
-      const { button, action } = binding;
-      const pointerId = binding.activePointerId;
-
-      if (pointerId !== null) {
-        try {
-          if (button.hasPointerCapture?.(pointerId)) button.releasePointerCapture(pointerId);
-        } catch (error) {
-          // The control may already have lost capture during a browser gesture.
-        }
-      }
-
       binding.activePointerId = null;
-      button.classList.remove('is-pressed');
-      this.input.virtualUp(action);
+      binding.button.classList.remove('is-pressed');
+      this.input.virtualUp(binding.action);
     });
   }
 
   destroy() {
     this.hide();
-    this.buttons.forEach(({ button, press, release }) => {
+    this.buttons.forEach(({ button, press }) => {
       button.removeEventListener('pointerdown', press);
-      button.removeEventListener('pointerup', release);
-      button.removeEventListener('pointercancel', release);
-      button.removeEventListener('lostpointercapture', release);
+      button.removeEventListener('contextmenu', this.preventContextMenu);
     });
-    if (this.windowReleaseHandler) {
-      window.removeEventListener('pointerup', this.windowReleaseHandler);
-      window.removeEventListener('pointercancel', this.windowReleaseHandler);
-    }
+    window.removeEventListener('pointerup', this.windowReleaseHandler);
+    window.removeEventListener('pointercancel', this.windowReleaseHandler);
+    window.removeEventListener('blur', this.windowBlurHandler);
+    document.removeEventListener('visibilitychange', this.visibilityHandler);
     this.buttons = [];
   }
 }

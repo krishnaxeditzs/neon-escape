@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { PALETTE, FONTS, WORLD_WIDTH, WORLD_HEIGHT } from '../config/gameConfig.js';
 import { audio } from '../systems/AudioManager.js';
+import { haptic } from '../systems/HapticManager.js';
 
 /**
  * Neon menu button with hover, press, focus (keyboard/gamepad) and disabled
@@ -63,115 +64,91 @@ export default class NeonButton extends Phaser.GameObjects.Container {
 
     scene.add.existing(this);
     this.setSize(this.buttonW, this.buttonH);
-    this.setInteractive(
-      new Phaser.Geom.Rectangle(-this.buttonW / 2, -this.buttonH / 2, this.buttonW, this.buttonH),
-      Phaser.Geom.Rectangle.Contains
-    );
-    this.input.cursor = 'pointer';
 
-    // Track the pointer that began this button press. Touch browsers can send
-    // pointerout when a finger shifts by only a few pixels, so hover changes
-    // must never discard an active press.
+    // Phaser owns the full pointer lifecycle. Do not add a second native
+    // pointerup handler or call setPointerCapture on the game canvas: on a
+    // zoomed camera those paths can disagree about world coordinates and
+    // clear a tap before Phaser performs its own hit test.
     this.activePointer = null;
     this.activePointerId = null;
     this.activeNativePointerId = null;
     this.canvas = this.scene.sys.game.canvas;
 
-    // Native Pointer Events are a fallback for mobile browsers that cancel or
-    // retarget a gesture before Phaser's normal Game Object pointerup arrives.
-    this._handleNativePointerUp = (event) => {
-      if (
-        this.activeNativePointerId === null ||
-        event.pointerId !== this.activeNativePointerId
-      ) {
-        return;
-      }
+    const hasCoarsePointer =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0);
+    const hitPadding = options.hitPadding ?? (hasCoarsePointer ? 14 : 0);
 
-      const rect = this.canvas?.getBoundingClientRect();
-      if (!rect?.width || !rect?.height) {
-        this.clearPress();
-        return;
-      }
+    // Slightly generous touch hit-area without changing the visible button.
+    this.setInteractive(
+      new Phaser.Geom.Rectangle(
+        -this.buttonW / 2 - hitPadding,
+        -this.buttonH / 2 - hitPadding,
+        this.buttonW + hitPadding * 2,
+        this.buttonH + hitPadding * 2
+      ),
+      Phaser.Geom.Rectangle.Contains
+    );
+    this.input.cursor = 'pointer';
 
-      const pointer = {
-        id: this.activePointerId,
-        worldX: ((event.clientX - rect.left) / rect.width) * WORLD_WIDTH,
-        worldY: ((event.clientY - rect.top) / rect.height) * WORLD_HEIGHT,
-      };
-      this.finishPointer(pointer);
+    this._handleScenePointerUp = (pointer, currentlyOver = []) => {
+      this.finishPointer(pointer, currentlyOver);
     };
-
+    this._handleScenePointerUpOutside = (pointer) => {
+      if (this.matchesActivePointer(pointer)) this.clearPress();
+    };
     this._handleNativePointerCancel = (event) => {
-      if (event.pointerId === this.activeNativePointerId) this.clearPress();
+      if (
+        this.activeNativePointerId !== null &&
+        event.pointerId === this.activeNativePointerId
+      ) {
+        this.clearPress();
+      }
     };
-
     this._handleWindowBlur = () => {
       if (this.activePointer) this.clearPress();
     };
+    this._handleVisibilityChange = () => {
+      if (document.hidden && this.activePointer) this.clearPress();
+    };
 
-    this.canvas?.addEventListener('pointerup', this._handleNativePointerUp, true);
     this.canvas?.addEventListener('pointercancel', this._handleNativePointerCancel, true);
     window.addEventListener('blur', this._handleWindowBlur);
+    document.addEventListener('visibilitychange', this._handleVisibilityChange);
 
-    this.on('pointerover', () => {
+    this.on('pointerover', (pointer) => {
       if (!this.enabled) return;
       const wasHovered = this.hovered;
       this.hovered = true;
-      if (!wasHovered) playHoverSound();
+      if (!wasHovered && pointer?.pointerType === 'mouse') playHoverSound();
       this.refreshVisual();
     });
 
     this.on('pointerout', () => {
       this.hovered = false;
-      // Keep the press alive until the matching pointer is released/cancelled.
-      if (!this.pressed) this.resetScale();
       this.refreshVisual();
     });
 
     this.on('pointerdown', (pointer) => {
       if (!this.enabled || this.activePointerId !== null) return;
+
       this.activePointer = pointer;
       this.activePointerId = pointer.id ?? 0;
       this.activeNativePointerId = pointer.event?.pointerId ?? null;
       this.pressed = true;
-
-      // Pointer capture keeps the browser delivering this finger's release to
-      // the game canvas even when it drifts a little outside the button.
-      const pointerId = this.activeNativePointerId;
-      const canvas = this.canvas;
-      if (pointerId !== null && canvas?.setPointerCapture) {
-        try {
-          canvas.setPointerCapture(pointerId);
-        } catch (error) {
-          // Capture is best-effort; Phaser's scene-level release listener below
-          // still handles normal taps on browsers without pointer capture.
-        }
-      }
-
       this.refreshVisual();
+
       this.scene.tweens.killTweensOf(this);
       this.scene.tweens.add({
         targets: this,
-        scale: 0.975,
-        duration: 60,
+        scale: 0.965,
+        duration: 75,
         ease: 'Quad.easeOut',
       });
     });
 
-    // A normal release over the Game Object is handled immediately. The
-    // scene-level release listener also catches slight finger drift outside
-    // the hit rectangle, using a small screen-space tolerance.
-    this.on('pointerup', (pointer) => this.finishPointer(pointer, true));
-
-    this._handleScenePointerUp = (pointer, currentlyOver = []) => {
-      this.finishPointer(pointer, false, currentlyOver);
-    };
-
-    this._handleScenePointerUpOutside = (pointer) => {
-      if (!this.matchesActivePointer(pointer)) return;
-      this.clearPress();
-    };
-
+    // Scene-level POINTER_UP fires once for every release inside the canvas,
+    // and includes Phaser's camera-correct pointer coordinates + hit-test list.
     this.scene.input.on('pointerup', this._handleScenePointerUp);
     this.scene.input.on('pointerupoutside', this._handleScenePointerUpOutside);
 
@@ -187,40 +164,75 @@ export default class NeonButton extends Phaser.GameObjects.Container {
     return pointer === this.activePointer;
   }
 
-  clearPress() {
+  clearPress(animate = false) {
+    if (!this.activePointer && !this.pressed) return;
     this.activePointer = null;
     this.activePointerId = null;
     this.activeNativePointerId = null;
     this.pressed = false;
-    this.resetScale();
+    this.scene.tweens.killTweensOf(this);
     this.refreshVisual();
+
+    if (animate && this.enabled) {
+      this.scene.tweens.add({
+        targets: this,
+        scale: 1.025,
+        duration: 75,
+        ease: 'Back.easeOut',
+        onComplete: () => {
+          if (this.activePointerId === null && this.active) {
+            this.scene.tweens.add({
+              targets: this,
+              scale: 1,
+              duration: 85,
+              ease: 'Quad.easeOut',
+            });
+          }
+        },
+      });
+    } else {
+      this.scene.tweens.add({
+        targets: this,
+        scale: 1,
+        duration: 85,
+        ease: 'Quad.easeOut',
+      });
+    }
   }
 
-  finishPointer(pointer, releasedOnButton = false, currentlyOver = []) {
+  finishPointer(pointer, currentlyOver = []) {
     if (!this.matchesActivePointer(pointer)) return;
 
-    let releasedInside = releasedOnButton || currentlyOver.includes(this);
+    let releasedInside = currentlyOver.includes(this);
     const x = pointer?.worldX;
     const y = pointer?.worldY;
 
-    if (Number.isFinite(x) && Number.isFinite(y)) {
+    // Phaser worldX/worldY already include this scene's camera zoom and scroll.
+    // Convert a small physical finger tolerance into virtual-world units.
+    if (!releasedInside && Number.isFinite(x) && Number.isFinite(y)) {
+      const rect = this.canvas?.getBoundingClientRect();
+      const toleranceX = rect?.width
+        ? (18 * WORLD_WIDTH) / rect.width
+        : 18;
+      const toleranceY = rect?.height
+        ? (18 * WORLD_HEIGHT) / rect.height
+        : 18;
       const bounds = this.getBounds();
-      const displayScaleX = Math.max(0.1, this.scene.scale?.displayScale?.x || 1);
-      const displayScaleY = Math.max(0.1, this.scene.scale?.displayScale?.y || displayScaleX);
-      // 22 CSS pixels of tolerance keeps a normal finger micro-drift from
-      // cancelling the tap without making distant releases activate buttons.
-      const toleranceX = Math.min(56, 22 / displayScaleX);
-      const toleranceY = Math.min(56, 22 / displayScaleY);
-      releasedInside ||= (
+
+      releasedInside =
         x >= bounds.left - toleranceX &&
         x <= bounds.right + toleranceX &&
         y >= bounds.top - toleranceY &&
-        y <= bounds.bottom + toleranceY
-      );
+        y <= bounds.bottom + toleranceY;
     }
 
-    this.clearPress();
-    if (releasedInside && this.enabled) this.activate();
+    const isTouch = pointer?.event?.pointerType === 'touch' || pointer?.event?.pointerType === 'pen';
+    this.clearPress(true);
+
+    if (releasedInside && this.enabled) {
+      if (isTouch) haptic.trigger('ui');
+      this.activate();
+    }
   }
 
   resetScale() {
@@ -229,7 +241,7 @@ export default class NeonButton extends Phaser.GameObjects.Container {
   }
 
   refreshVisual() {
-    const active = (this.hovered || this.focused) && this.enabled;
+    const active = (this.hovered || this.focused || this.pressed) && this.enabled;
     if (this._active !== active || this._redrawPending) {
       this._redrawPending = false;
       this._active = active;
@@ -262,7 +274,7 @@ export default class NeonButton extends Phaser.GameObjects.Container {
     g.fillRoundedRect(-this.buttonW / 2, -this.buttonH / 2, this.buttonW, this.buttonH, 9);
 
     if (this.primary && this.enabled) {
-      g.fillStyle(this.accent, 0.16);
+      g.fillStyle(this.accent, this.pressed ? 0.28 : 0.16);
       g.fillRoundedRect(-this.buttonW / 2, -this.buttonH / 2, this.buttonW, this.buttonH, 9);
     }
 
@@ -319,9 +331,9 @@ export default class NeonButton extends Phaser.GameObjects.Container {
       this.scene.input.off('pointerup', this._handleScenePointerUp);
       this.scene.input.off('pointerupoutside', this._handleScenePointerUpOutside);
     }
-    this.canvas?.removeEventListener('pointerup', this._handleNativePointerUp, true);
     this.canvas?.removeEventListener('pointercancel', this._handleNativePointerCancel, true);
     window.removeEventListener('blur', this._handleWindowBlur);
+    document.removeEventListener('visibilitychange', this._handleVisibilityChange);
     this.activePointer = null;
     this.activePointerId = null;
     this.activeNativePointerId = null;

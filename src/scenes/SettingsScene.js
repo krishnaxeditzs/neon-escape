@@ -216,23 +216,40 @@ export default class SettingsScene extends Phaser.Scene {
     this.dragState = null;
     this.suppressUntil = 0;
     this.downHandler = (pointer) => {
-      if (pointer.y < listTop || pointer.y > listTop + listHeight) return;
-      this.dragState = { startY: pointer.y, startScroll: this.scrollY };
+      const y = pointer.worldY;
+      if (y < listTop || y > listTop + listHeight) return;
+      this.dragState = {
+        pointerId: pointer.id,
+        startY: y,
+        startScroll: this.scrollY,
+      };
       this.dragging = false;
     };
     this.moveHandler = (pointer) => {
-      if (!this.dragState || !pointer.isDown || !this.maxScroll) return;
-      const dy = pointer.y - this.dragState.startY;
+      if (
+        !this.dragState ||
+        pointer.id !== this.dragState.pointerId ||
+        !pointer.isDown ||
+        !this.maxScroll
+      ) return;
+
+      const dy = pointer.worldY - this.dragState.startY;
       if (Math.abs(dy) < 8 && !this.dragging) return;
       this.dragging = true;
       this.scrollY = clamp(this.dragState.startScroll + dy, -this.maxScroll, 0);
       this.listContainer.y = this.scrollY;
     };
-    this.upHandler = () => {
-      if (this.dragging) this.suppressUntil = performance.now() + 220;
+    this.upHandler = (pointer) => {
+      if (this.dragState && pointer?.id !== this.dragState.pointerId) return;
+      if (this.dragging) this.suppressUntil = performance.now() + 260;
       this.dragging = false;
       this.dragState = null;
     };
+    this.blurHandler = () => {
+      this.dragging = false;
+      this.dragState = null;
+    };
+    window.addEventListener('blur', this.blurHandler);
     this.input.on('pointerdown', this.downHandler);
     this.input.on('pointermove', this.moveHandler);
     this.input.on('pointerup', this.upHandler);
@@ -252,6 +269,7 @@ export default class SettingsScene extends Phaser.Scene {
       this.input.off('pointermove', this.moveHandler);
       this.input.off('pointerup', this.upHandler);
       this.input.off('pointerupoutside', this.upHandler);
+      window.removeEventListener('blur', this.blurHandler);
       this.maskShape?.destroy();
     });
   }

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { applyRenderCamera } from '../utils/CameraSpace.js';
-import { WORLD_WIDTH, FONTS, formatTime } from '../config/gameConfig.js';
+import { WORLD_WIDTH, WORLD_HEIGHT, FONTS, formatTime } from '../config/gameConfig.js';
 import NeonButton from '../ui/NeonButton.js';
 import { createMenuBackground } from '../ui/menuBackground.js';
 import { saveManager } from '../systems/SaveManager.js';
@@ -118,17 +118,11 @@ export default class LevelSelectScene extends Phaser.Scene {
       // a tap, while allowing a few pixels of finger drift on touch screens.
       container.on('pointerdown', (pointer) => {
         if (this.transitioning || this.activeNodePress) return;
-        this.activeNodePress = { pointerId: pointer.id, index: i };
-
-        const pointerId = pointer.event?.pointerId;
-        const canvas = this.sys.game.canvas;
-        if (pointerId !== undefined && canvas?.setPointerCapture) {
-          try {
-            canvas.setPointerCapture(pointerId);
-          } catch (error) {
-            // Capture is best-effort; scene-level pointerup still handles taps.
-          }
-        }
+        this.activeNodePress = {
+          pointerId: pointer.id,
+          nativePointerId: pointer.event?.pointerId ?? null,
+          index: i,
+        };
       });
 
       this.nodes.push({ index: i, container, bg, number, lock, soon, stars: starImages, world });
@@ -147,10 +141,9 @@ export default class LevelSelectScene extends Phaser.Scene {
       const y = pointer?.worldY;
       if (Number.isFinite(x) && Number.isFinite(y)) {
         const bounds = node.container.getBounds();
-        const displayScaleX = Math.max(0.1, this.scale?.displayScale?.x || 1);
-        const displayScaleY = Math.max(0.1, this.scale?.displayScale?.y || displayScaleX);
-        const toleranceX = Math.min(48, 20 / displayScaleX);
-        const toleranceY = Math.min(48, 20 / displayScaleY);
+        const rect = this.sys.game.canvas?.getBoundingClientRect();
+        const toleranceX = rect?.width ? (18 * WORLD_WIDTH) / rect.width : 18;
+        const toleranceY = rect?.height ? (18 * WORLD_HEIGHT) / rect.height : 18;
         releasedOnNode ||= (
           x >= bounds.left - toleranceX &&
           x <= bounds.right + toleranceX &&
@@ -167,9 +160,19 @@ export default class LevelSelectScene extends Phaser.Scene {
         this.activeNodePress = null;
       }
     };
+    this.nodeNativeCancelHandler = (event) => {
+      if (event.pointerId === this.activeNodePress?.nativePointerId) {
+        this.activeNodePress = null;
+      }
+    };
+    this.nodeBlurHandler = () => {
+      this.activeNodePress = null;
+    };
 
     this.input.on('pointerup', this.nodePointerUpHandler);
     this.input.on('pointerupoutside', this.nodePointerCancelHandler);
+    this.sys.game.canvas?.addEventListener('pointercancel', this.nodeNativeCancelHandler, true);
+    window.addEventListener('blur', this.nodeBlurHandler);
 
     this.worldLabels = WORLDS.map((world, row) => {
       const y = GRID_Y + row * ROW_SPACING;
@@ -230,6 +233,8 @@ export default class LevelSelectScene extends Phaser.Scene {
       this.nav?.dispose();
       this.input.off('pointerup', this.nodePointerUpHandler);
       this.input.off('pointerupoutside', this.nodePointerCancelHandler);
+      this.sys.game.canvas?.removeEventListener('pointercancel', this.nodeNativeCancelHandler, true);
+      window.removeEventListener('blur', this.nodeBlurHandler);
       this.activeNodePress = null;
     });
   }
