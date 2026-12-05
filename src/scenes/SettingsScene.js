@@ -30,7 +30,8 @@ export default class SettingsScene extends Phaser.Scene {
     this.modal = null;
     this.scrollY = 0;
     this.cameras.main.fadeIn(260, 8, 11, 24);
-    audio.playMusic('menu');
+    // Settings opened from the pause menu must not restart the soundtrack.
+    if (this.returnTo !== 'PauseScene') audio.playMusic('menu');
     this.bg = createMenuBackground(this);
 
     const L = getLayout(this);
