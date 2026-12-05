@@ -69,11 +69,11 @@ export default class NeonButton extends Phaser.GameObjects.Container {
     );
     this.input.cursor = 'pointer';
 
-    // Keep the exact pointer that started this press. On touch screens Phaser
-    // may emit pointerout while a finger is still down (a tiny finger drift is
-    // enough). pointerout must NOT cancel the press; the Scene-level pointerup
-    // event tells us where that same pointer was finally released.
+    // Track the pointer that began this button press. Touch browsers can send
+    // pointerout when a finger shifts by only a few pixels, so hover changes
+    // must never discard an active press.
     this.activePointer = null;
+    this.activePointerId = null;
 
     this.on('pointerover', () => {
       if (!this.enabled) return;
@@ -84,18 +84,31 @@ export default class NeonButton extends Phaser.GameObjects.Container {
     });
 
     this.on('pointerout', () => {
-      if (!this.hovered && !this.pressed) return;
       this.hovered = false;
-      // Do not clear pressed here. Touch pointers can briefly leave the hit
-      // area while the finger is moving toward the release point.
+      // Keep the press alive until the matching pointer is released/cancelled.
       if (!this.pressed) this.resetScale();
       this.refreshVisual();
     });
 
     this.on('pointerdown', (pointer) => {
-      if (!this.enabled || this.activePointer) return;
+      if (!this.enabled || this.activePointerId !== null) return;
       this.activePointer = pointer;
+      this.activePointerId = pointer.id ?? pointer.event?.pointerId ?? 0;
       this.pressed = true;
+
+      // Pointer capture keeps the browser delivering this finger's release to
+      // the game canvas even when it drifts a little outside the button.
+      const pointerId = pointer.event?.pointerId;
+      const canvas = this.scene.sys.game.canvas;
+      if (pointerId !== undefined && canvas?.setPointerCapture) {
+        try {
+          canvas.setPointerCapture(pointerId);
+        } catch (error) {
+          // Capture is best-effort; Phaser's scene-level release listener below
+          // still handles normal taps on browsers without pointer capture.
+        }
+      }
+
       this.refreshVisual();
       this.scene.tweens.killTweensOf(this);
       this.scene.tweens.add({
@@ -106,34 +119,68 @@ export default class NeonButton extends Phaser.GameObjects.Container {
       });
     });
 
+    // A normal release over the Game Object is handled immediately. The
+    // scene-level release listener also catches slight finger drift outside
+    // the hit rectangle, using a small screen-space tolerance.
+    this.on('pointerup', (pointer) => this.finishPointer(pointer, true));
+
     this._handleScenePointerUp = (pointer, currentlyOver = []) => {
-      if (pointer !== this.activePointer) return;
-
-      const releasedInside = currentlyOver.includes(this);
-      this.activePointer = null;
-      this.pressed = false;
-      this.resetScale();
-      this.refreshVisual();
-
-      if (releasedInside && this.enabled) this.activate();
+      this.finishPointer(pointer, false, currentlyOver);
     };
 
     this._handleScenePointerUpOutside = (pointer) => {
-      if (pointer !== this.activePointer) return;
-      this.activePointer = null;
-      this.pressed = false;
-      this.resetScale();
-      this.refreshVisual();
+      if (!this.matchesActivePointer(pointer)) return;
+      this.clearPress();
     };
 
-    // POINTER_UP is emitted by Phaser for releases anywhere in the Scene and
-    // includes the objects under the release point. This is more reliable for
-    // touch than depending on a Game Object pointerup after pointerout.
     this.scene.input.on('pointerup', this._handleScenePointerUp);
     this.scene.input.on('pointerupoutside', this._handleScenePointerUpOutside);
 
     this.redraw();
     this.applyTint();
+  }
+
+  matchesActivePointer(pointer) {
+    if (!this.activePointer) return false;
+    if (pointer?.id !== undefined && this.activePointerId !== null) {
+      return pointer.id === this.activePointerId;
+    }
+    return pointer === this.activePointer;
+  }
+
+  clearPress() {
+    this.activePointer = null;
+    this.activePointerId = null;
+    this.pressed = false;
+    this.resetScale();
+    this.refreshVisual();
+  }
+
+  finishPointer(pointer, releasedOnButton = false, currentlyOver = []) {
+    if (!this.matchesActivePointer(pointer)) return;
+
+    let releasedInside = releasedOnButton || currentlyOver.includes(this);
+    const x = pointer?.worldX;
+    const y = pointer?.worldY;
+
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      const bounds = this.getBounds();
+      const displayScaleX = Math.max(0.1, this.scene.scale?.displayScale?.x || 1);
+      const displayScaleY = Math.max(0.1, this.scene.scale?.displayScale?.y || displayScaleX);
+      // 22 CSS pixels of tolerance keeps a normal finger micro-drift from
+      // cancelling the tap without making distant releases activate buttons.
+      const toleranceX = Math.min(56, 22 / displayScaleX);
+      const toleranceY = Math.min(56, 22 / displayScaleY);
+      releasedInside ||= (
+        x >= bounds.left - toleranceX &&
+        x <= bounds.right + toleranceX &&
+        y >= bounds.top - toleranceY &&
+        y <= bounds.bottom + toleranceY
+      );
+    }
+
+    this.clearPress();
+    if (releasedInside && this.enabled) this.activate();
   }
 
   resetScale() {
