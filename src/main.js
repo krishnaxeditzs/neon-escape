@@ -81,6 +81,47 @@ const config = {
 const game = new Phaser.Game(config);
 game.registry.set('touch', touchControls);
 
+// Mobile browsers can change the visual viewport when their browser bars
+// expand/collapse or the device rotates. Re-measure the game parent and ask
+// Phaser to refresh its FIT canvas size after those viewport changes.
+const gameContainerElement = document.getElementById('game-container');
+let scaleRefreshFrame = 0;
+
+const refreshGameScale = () => {
+  if (scaleRefreshFrame) cancelAnimationFrame(scaleRefreshFrame);
+
+  scaleRefreshFrame = requestAnimationFrame(() => {
+    scaleRefreshFrame = 0;
+    const bounds = gameContainerElement?.getBoundingClientRect();
+
+    if (bounds?.width > 0 && bounds?.height > 0 && game.scale?.canvas) {
+      game.scale.refresh();
+    }
+  });
+};
+
+window.addEventListener('resize', refreshGameScale, { passive: true });
+window.addEventListener('orientationchange', refreshGameScale, { passive: true });
+window.visualViewport?.addEventListener('resize', refreshGameScale, { passive: true });
+
+let gameContainerObserver = null;
+if (gameContainerElement && typeof ResizeObserver !== 'undefined') {
+  gameContainerObserver = new ResizeObserver(refreshGameScale);
+  gameContainerObserver.observe(gameContainerElement);
+}
+
+window.addEventListener(
+  'pagehide',
+  () => {
+    if (scaleRefreshFrame) cancelAnimationFrame(scaleRefreshFrame);
+    gameContainerObserver?.disconnect();
+  },
+  { once: true }
+);
+
+// Run after Phaser and the browser have completed their initial layout pass.
+requestAnimationFrame(() => requestAnimationFrame(refreshGameScale));
+
 // Browsers require a gesture before audio can start. The menu requests music
 // immediately; it begins on the first tap or key press.
 const unlockAudio = () => audio.unlock();
