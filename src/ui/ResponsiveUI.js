@@ -1,13 +1,13 @@
 /**
  * Responsive layout metrics shared by every UI scene.
  *
- * The game keeps its 1280x720 logical stage so world geometry is untouched.
+ * UI metrics use the 1280x720 virtual world and render through the shared 1.5x camera.
  * What changes on small screens is the *UI*, which is sized from the real CSS
  * size of the canvas so that touch targets stay at least ~48 CSS pixels and
  * text stays readable.
  */
 
-import { GAME_WIDTH, GAME_HEIGHT } from '../config/gameConfig.js';
+import { WORLD_WIDTH, WORLD_HEIGHT } from '../config/gameConfig.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -20,11 +20,11 @@ export function getLayout(scene) {
     cssHeight = display.height;
   }
   if (!cssWidth || !cssHeight) {
-    cssWidth = typeof window !== 'undefined' ? window.innerWidth : GAME_WIDTH;
-    cssHeight = typeof window !== 'undefined' ? window.innerHeight : GAME_HEIGHT;
+    cssWidth = typeof window !== 'undefined' ? window.innerWidth : WORLD_WIDTH;
+    cssHeight = typeof window !== 'undefined' ? window.innerHeight : WORLD_HEIGHT;
   }
 
-  const fit = Math.min(cssWidth / GAME_WIDTH, cssHeight / GAME_HEIGHT) || 1;
+  const fit = Math.min(cssWidth / WORLD_WIDTH, cssHeight / WORLD_HEIGHT) || 1;
   const compact = cssHeight < 520 || cssWidth < 880;
 
   // 0.86 / fit keeps a 56px logical control at roughly 48 CSS px.
@@ -36,8 +36,8 @@ export function getLayout(scene) {
   const font = (base) => Math.round(base * fontScale);
 
   return {
-    width: GAME_WIDTH,
-    height: GAME_HEIGHT,
+    width: WORLD_WIDTH,
+    height: WORLD_HEIGHT,
     cssWidth,
     cssHeight,
     fit,
@@ -51,7 +51,7 @@ export function getLayout(scene) {
     gap: (base = 14) => Math.round(base * clamp(uiScale, 1, 1.5)),
     scale: (base = 1) => Math.round(base * uiScale * 10) / 10,
     panel: compact
-      ? { x: 26, y: 18, w: GAME_WIDTH - 52, h: GAME_HEIGHT - 36 }
+      ? { x: 26, y: 18, w: WORLD_WIDTH - 52, h: WORLD_HEIGHT - 36 }
       : { x: 250, y: 70, w: 780, h: 520 },
   };
 }

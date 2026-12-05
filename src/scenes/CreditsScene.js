@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, FONTS } from '../config/gameConfig.js';
+import { applyRenderCamera } from '../utils/CameraSpace.js';
+import { WORLD_WIDTH, FONTS } from '../config/gameConfig.js';
 import NeonButton from '../ui/NeonButton.js';
 import { createMenuBackground } from '../ui/menuBackground.js';
 import { audio } from '../systems/AudioManager.js';
@@ -24,6 +25,7 @@ export default class CreditsScene extends Phaser.Scene {
   }
 
   create() {
+    applyRenderCamera(this);
     this.cameras.main.fadeIn(300, 8, 11, 24);
     audio.playMusic('menu');
     this.bg = createMenuBackground(this);
@@ -36,7 +38,7 @@ export default class CreditsScene extends Phaser.Scene {
     const wrapWidth = compact ? 1040 : 900;
 
     this.add
-      .text(GAME_WIDTH / 2, compact ? 48 : 84, 'CREDITS', {
+      .text(WORLD_WIDTH / 2, compact ? 48 : 84, 'CREDITS', {
         fontFamily: FONTS.display,
         fontSize: `${titleFont}px`,
         color: '#EAF7FF',
@@ -49,7 +51,7 @@ export default class CreditsScene extends Phaser.Scene {
     CREDITS.forEach(([title, value]) => {
       if (title) {
         this.add
-          .text(GAME_WIDTH / 2, y, title, {
+          .text(WORLD_WIDTH / 2, y, title, {
             fontFamily: FONTS.mono,
             fontSize: `${labelFont}px`,
             color: '#39E8FF',
@@ -59,7 +61,7 @@ export default class CreditsScene extends Phaser.Scene {
       }
       if (value) {
         this.add
-          .text(GAME_WIDTH / 2, y, value, {
+          .text(WORLD_WIDTH / 2, y, value, {
             fontFamily: FONTS.display,
             fontSize: `${valueFont}px`,
             color: '#C6D6F2',
@@ -74,14 +76,14 @@ export default class CreditsScene extends Phaser.Scene {
     });
 
     this.add
-      .text(GAME_WIDTH / 2, compact ? 596 : 612, 'RUN. JUMP. SURVIVE. ESCAPE.', {
+      .text(WORLD_WIDTH / 2, compact ? 596 : 612, 'RUN. JUMP. SURVIVE. ESCAPE.', {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(13 * L.fontScale) : 12}px`,
         color: '#9d4dff',
       })
       .setOrigin(0.5);
 
-    const back = new NeonButton(this, GAME_WIDTH / 2, compact ? 664 : 666, 'BACK', {
+    const back = new NeonButton(this, WORLD_WIDTH / 2, compact ? 664 : 666, 'BACK', {
       width: compact ? 360 : 220,
       height: compact ? L.button(56) : 44,
       fontSize: compact ? 22 : 18,

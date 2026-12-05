@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT } from '../config/gameConfig.js';
+import { WORLD_WIDTH, WORLD_HEIGHT } from '../config/gameConfig.js';
 
 /**
  * Animated parallax background shared by all menu screens.
@@ -7,37 +7,37 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../config/gameConfig.js';
  */
 export function createMenuBackground(scene) {
   const sky = scene.add
-    .tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'bg-sky')
+    .tileSprite(0, 0, WORLD_WIDTH, WORLD_HEIGHT, 'bg-sky')
     .setOrigin(0)
     .setDepth(-30);
 
   const far = scene.add
-    .tileSprite(0, 220, GAME_WIDTH, 500, 'bg-far')
+    .tileSprite(0, 220, WORLD_WIDTH, 500, 'bg-far')
     .setOrigin(0)
     .setDepth(-28)
     .setAlpha(0.75);
 
   const mid = scene.add
-    .tileSprite(0, 300, GAME_WIDTH, 420, 'bg-mid')
+    .tileSprite(0, 300, WORLD_WIDTH, 420, 'bg-mid')
     .setOrigin(0)
     .setDepth(-26)
     .setAlpha(0.9);
 
   const grid = scene.add
-    .tileSprite(0, 340, GAME_WIDTH, GAME_HEIGHT - 340, 'grid-tile')
+    .tileSprite(0, 340, WORLD_WIDTH, WORLD_HEIGHT - 340, 'grid-tile')
     .setOrigin(0)
     .setDepth(-24)
     .setAlpha(0.5);
 
   const near = scene.add
-    .tileSprite(0, GAME_HEIGHT - 140, GAME_WIDTH, 140, 'bg-near')
+    .tileSprite(0, WORLD_HEIGHT - 140, WORLD_WIDTH, 140, 'bg-near')
     .setOrigin(0)
     .setDepth(-12)
     .setAlpha(0.4);
 
   const stars = scene.add.particles(0, 0, 'dot', {
-    x: { min: 0, max: GAME_WIDTH },
-    y: { min: 0, max: GAME_HEIGHT },
+    x: { min: 0, max: WORLD_WIDTH },
+    y: { min: 0, max: WORLD_HEIGHT },
     lifespan: { min: 5000, max: 11000 },
     speedY: { min: -22, max: -6 },
     speedX: { min: -6, max: 6 },
@@ -72,12 +72,12 @@ export function createMenuBackground(scene) {
   }
 
   const lightBand = scene.add
-    .rectangle(0, 470, GAME_WIDTH, 2, 0x39e8ff, 0.13)
+    .rectangle(0, 470, WORLD_WIDTH, 2, 0x39e8ff, 0.13)
     .setOrigin(0)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setDepth(-18);
   const lightBand2 = scene.add
-    .rectangle(0, 620, GAME_WIDTH, 1, 0xff3dae, 0.16)
+    .rectangle(0, 620, WORLD_WIDTH, 1, 0xff3dae, 0.16)
     .setOrigin(0)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setDepth(-18);
@@ -92,8 +92,8 @@ export function createMenuBackground(scene) {
       mid.tilePositionX += delta * 0.011;
       grid.tilePositionY -= delta * 0.006;
       near.tilePositionX += delta * 0.03;
-      lightBand.x = ((time * 0.05) % GAME_WIDTH) - GAME_WIDTH * 0.5;
-      lightBand2.x = GAME_WIDTH * 0.5 - ((time * 0.035) % GAME_WIDTH);
+      lightBand.x = ((time * 0.05) % WORLD_WIDTH) - WORLD_WIDTH * 0.5;
+      lightBand2.x = WORLD_WIDTH * 0.5 - ((time * 0.035) % WORLD_WIDTH);
     },
   };
 }

@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
+import { applyRenderCamera } from '../utils/CameraSpace.js';
 import {
-  GAME_WIDTH,
-  GAME_HEIGHT,
+  WORLD_WIDTH,
+  WORLD_HEIGHT,
   FONTS,
   formatTime,
   POWERUP_DEFS,
@@ -20,7 +21,7 @@ const DEVICE_PROMPTS = {
  * received from the 'hud' event.
  *
  * All HUD geometry is multiplied by `s`, derived from the real canvas size, so
- * the readouts stay legible on a phone without touching the world camera.
+ * the readouts stay legible on a phone in the shared 1280x720 virtual world.
  */
 export default class UIScene extends Phaser.Scene {
   constructor() {
@@ -38,6 +39,7 @@ export default class UIScene extends Phaser.Scene {
   }
 
   create() {
+    applyRenderCamera(this);
     const gameScene = this.scene.get('GameScene');
     this.gameScene = gameScene;
 
@@ -51,12 +53,12 @@ export default class UIScene extends Phaser.Scene {
 
     const s = this.s;
     this.toastText = this.add
-      .text(GAME_WIDTH / 2, 152 * s, '', {
+      .text(WORLD_WIDTH / 2, 152 * s, '', {
         fontFamily: FONTS.mono,
         fontSize: `${Math.round(15 * s)}px`,
         color: '#43FFB0',
         align: 'center',
-        wordWrap: { width: GAME_WIDTH - 160 },
+        wordWrap: { width: WORLD_WIDTH - 160 },
       })
       .setOrigin(0.5)
       .setAlpha(0)
@@ -64,7 +66,7 @@ export default class UIScene extends Phaser.Scene {
       .setDepth(60);
 
     this.promptText = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT - 20 * s, '', {
+      .text(WORLD_WIDTH / 2, WORLD_HEIGHT - 20 * s, '', {
         fontFamily: FONTS.mono,
         fontSize: `${Math.round(10 * s)}px`,
         color: '#6f82a8',
@@ -73,7 +75,7 @@ export default class UIScene extends Phaser.Scene {
       .setAlpha(0.7);
 
     this.deviceText = this.add
-      .text(GAME_WIDTH - 24 * s, GAME_HEIGHT - 20 * s, 'KEYBOARD', {
+      .text(WORLD_WIDTH - 24 * s, WORLD_HEIGHT - 20 * s, 'KEYBOARD', {
         fontFamily: FONTS.mono,
         fontSize: `${Math.round(10 * s)}px`,
         color: '#526285',
@@ -114,9 +116,9 @@ export default class UIScene extends Phaser.Scene {
     const barH = this.barH;
     const g = this.add.graphics().setDepth(40);
     g.fillStyle(0x05080f, 0.55);
-    g.fillRect(0, 0, GAME_WIDTH, barH);
+    g.fillRect(0, 0, WORLD_WIDTH, barH);
     g.fillStyle(this.theme.accent, 0.5);
-    g.fillRect(0, barH - 1, GAME_WIDTH, 1);
+    g.fillRect(0, barH - 1, WORLD_WIDTH, 1);
     g.fillStyle(0x05080f, 0.5);
     g.fillRoundedRect(20 * s, 12 * s, 268 * s, 40 * s, 10 * s);
     g.lineStyle(1, this.theme.accent, 0.35);
@@ -170,7 +172,7 @@ export default class UIScene extends Phaser.Scene {
 
     // Timer.
     this.add
-      .text(GAME_WIDTH / 2, 14 * s, 'MISSION TIME', {
+      .text(WORLD_WIDTH / 2, 14 * s, 'MISSION TIME', {
         fontFamily: FONTS.mono,
         fontSize: `${Math.round(8 * s)}px`,
         color: '#7d90b6',
@@ -178,7 +180,7 @@ export default class UIScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(41);
     this.timerText = this.add
-      .text(GAME_WIDTH / 2, 34 * s, '00:00.00', {
+      .text(WORLD_WIDTH / 2, 34 * s, '00:00.00', {
         fontFamily: FONTS.mono,
         fontSize: `${Math.round(22 * s)}px`,
         color: '#EAF7FF',
@@ -189,7 +191,7 @@ export default class UIScene extends Phaser.Scene {
 
     // Dash meter.
     const barW = 150 * s;
-    const barX = GAME_WIDTH - 58 * s - barW;
+    const barX = WORLD_WIDTH - 58 * s - barW;
     this.add
       .text(barX, 18 * s, 'DASH', {
         fontFamily: FONTS.mono,
@@ -208,7 +210,7 @@ export default class UIScene extends Phaser.Scene {
       .setDepth(42);
     this.dashFill.scaleX = 1;
     this.chargeText = this.add
-      .text(GAME_WIDTH - 24 * s, 34 * s, '1', {
+      .text(WORLD_WIDTH - 24 * s, 34 * s, '1', {
         fontFamily: FONTS.display,
         fontSize: `${Math.round(15 * s)}px`,
         color: '#39E8FF',
@@ -218,7 +220,7 @@ export default class UIScene extends Phaser.Scene {
       .setDepth(41);
 
     this.checkpointText = this.add
-      .text(GAME_WIDTH - 24 * s, 52 * s, 'START', {
+      .text(WORLD_WIDTH - 24 * s, 52 * s, 'START', {
         fontFamily: FONTS.mono,
         fontSize: `${Math.round(8 * s)}px`,
         color: '#526285',
@@ -228,12 +230,12 @@ export default class UIScene extends Phaser.Scene {
   }
 
   buildPowerupRow() {
-    this.chipRowY = GAME_HEIGHT - 62 * this.s;
+    this.chipRowY = WORLD_HEIGHT - 62 * this.s;
   }
 
   buildTitleCard() {
     const s = this.s;
-    const container = this.add.container(GAME_WIDTH / 2, this.s > 1 ? 250 : 300).setDepth(55);
+    const container = this.add.container(WORLD_WIDTH / 2, this.s > 1 ? 250 : 300).setDepth(55);
     const g = this.add.graphics();
     g.fillStyle(0x05080f, 0.88);
     g.fillRoundedRect(-300, -82, 600, 164, 14);

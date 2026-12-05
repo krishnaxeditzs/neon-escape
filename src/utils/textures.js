@@ -6,7 +6,7 @@
  */
 
 import Phaser from 'phaser';
-import { PALETTE, GAME_WIDTH, GAME_HEIGHT } from '../config/gameConfig.js';
+import { PALETTE, WORLD_WIDTH, WORLD_HEIGHT } from '../config/gameConfig.js';
 
 const WORLD_ACCENTS = [0x43ffb0, 0x39e8ff, 0x367bff, 0x9d4dff, 0xff3dae];
 
@@ -185,32 +185,32 @@ function createAnimations(scene) {
 // ------------------------------------------------------------ environment ---
 function createBackdrops(scene) {
   // Sky gradient with a neon horizon glow.
-  tex(scene, 'bg-sky', GAME_WIDTH, GAME_HEIGHT, (g) => {
+  tex(scene, 'bg-sky', WORLD_WIDTH, WORLD_HEIGHT, (g) => {
     const top = { r: 8, g: 11, b: 24 };
     const bottom = { r: 18, g: 24, b: 52 };
-    for (let y = 0; y < GAME_HEIGHT; y += 4) {
-      const t = y / GAME_HEIGHT;
+    for (let y = 0; y < WORLD_HEIGHT; y += 4) {
+      const t = y / WORLD_HEIGHT;
       const r = Math.round(top.r + (bottom.r - top.r) * t);
       const gr = Math.round(top.g + (bottom.g - top.g) * t);
       const b = Math.round(top.b + (bottom.b - top.b) * t);
       g.fillStyle((r << 16) | (gr << 8) | b, 1);
-      g.fillRect(0, y, GAME_WIDTH, 4);
+      g.fillRect(0, y, WORLD_WIDTH, 4);
     }
     g.fillStyle(0x39e8ff, 0.1);
-    g.fillEllipse(GAME_WIDTH * 0.5, 560, 900, 240);
+    g.fillEllipse(WORLD_WIDTH * 0.5, 560, 900, 240);
     g.fillStyle(0x9d4dff, 0.08);
-    g.fillEllipse(GAME_WIDTH * 0.2, 500, 700, 200);
+    g.fillEllipse(WORLD_WIDTH * 0.2, 500, 700, 200);
     g.fillStyle(0xff3dae, 0.05);
-    g.fillEllipse(GAME_WIDTH * 0.82, 520, 600, 180);
+    g.fillEllipse(WORLD_WIDTH * 0.82, 520, 600, 180);
   });
 
   // Far skyline.
-  tex(scene, 'bg-far', GAME_WIDTH, 420, (g) => {
+  tex(scene, 'bg-far', WORLD_WIDTH, 420, (g) => {
     const rand = seeded(1337);
     g.fillStyle(0x0b1024, 1);
-    g.fillRect(0, 0, GAME_WIDTH, 420);
+    g.fillRect(0, 0, WORLD_WIDTH, 420);
     let x = 0;
-    while (x < GAME_WIDTH) {
+    while (x < WORLD_WIDTH) {
       const w = 42 + rand() * 70;
       const h = 90 + rand() * 220;
       const y = 420 - h;
@@ -233,11 +233,11 @@ function createBackdrops(scene) {
   });
 
   // Midground towers with neon signage.
-  tex(scene, 'bg-mid', GAME_WIDTH, 460, (g) => {
+  tex(scene, 'bg-mid', WORLD_WIDTH, 460, (g) => {
     const rand = seeded(90210);
     g.fillStyle(0x101834, 1);
     let x = -20;
-    while (x < GAME_WIDTH) {
+    while (x < WORLD_WIDTH) {
       const w = 70 + rand() * 90;
       const h = 140 + rand() * 280;
       const y = 460 - h;
@@ -276,10 +276,10 @@ function createBackdrops(scene) {
   });
 
   // Foreground fog band.
-  tex(scene, 'bg-near', GAME_WIDTH, 160, (g) => {
+  tex(scene, 'bg-near', WORLD_WIDTH, 160, (g) => {
     for (let i = 0; i < 16; i += 1) {
       const rand = seeded(400 + i);
-      const x = rand() * GAME_WIDTH;
+      const x = rand() * WORLD_WIDTH;
       const y = 40 + rand() * 100;
       g.fillStyle(i % 2 ? 0x39e8ff : 0x9d4dff, 0.03 + rand() * 0.03);
       g.fillEllipse(x, y, 240 + rand() * 320, 34 + rand() * 40);

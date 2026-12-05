@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT, FONTS, PALETTE } from '../config/gameConfig.js';
+import { applyRenderCamera } from '../utils/CameraSpace.js';
+import { WORLD_WIDTH, WORLD_HEIGHT, FONTS, PALETTE } from '../config/gameConfig.js';
 import NeonButton from '../ui/NeonButton.js';
 import { createMenuBackground } from '../ui/menuBackground.js';
 import { saveManager } from '../systems/SaveManager.js';
@@ -22,6 +23,7 @@ export default class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    applyRenderCamera(this);
     this.transitioning = false;
     this.cameras.main.fadeIn(380, 8, 11, 24);
     audio.playMusic('menu');
@@ -31,7 +33,7 @@ export default class MenuScene extends Phaser.Scene {
     const compact = L.compact;
 
     this.add
-      .text(GAME_WIDTH / 2, compact ? 40 : 74, '// SYSTEM ONLINE // CORE FAILURE DETECTED', {
+      .text(WORLD_WIDTH / 2, compact ? 40 : 74, '// SYSTEM ONLINE // CORE FAILURE DETECTED', {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(14 * L.fontScale) : 12}px`,
         color: '#43FFB0',
@@ -44,7 +46,7 @@ export default class MenuScene extends Phaser.Scene {
 
     // Layered logo text for a clean chromatic neon feel.
     this.add
-      .text(GAME_WIDTH / 2 + 4, titleY + 6, 'NEON ESCAPE', {
+      .text(WORLD_WIDTH / 2 + 4, titleY + 6, 'NEON ESCAPE', {
         fontFamily: FONTS.display,
         fontSize: `${titleSize}px`,
         color: '#9D4DFF',
@@ -53,7 +55,7 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlpha(0.35);
     const title = this.add
-      .text(GAME_WIDTH / 2, titleY, 'NEON ESCAPE', {
+      .text(WORLD_WIDTH / 2, titleY, 'NEON ESCAPE', {
         fontFamily: FONTS.display,
         fontSize: `${titleSize}px`,
         color: '#EAF7FF',
@@ -72,10 +74,10 @@ export default class MenuScene extends Phaser.Scene {
     });
 
     this.add
-      .rectangle(GAME_WIDTH / 2, compact ? 156 : 208, compact ? 640 : 520, 2, PALETTE.cyan, 0.5)
+      .rectangle(WORLD_WIDTH / 2, compact ? 156 : 208, compact ? 640 : 520, 2, PALETTE.cyan, 0.5)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.add
-      .text(GAME_WIDTH / 2, compact ? 180 : 232, 'RUN.  JUMP.  SURVIVE.  ESCAPE.', {
+      .text(WORLD_WIDTH / 2, compact ? 180 : 232, 'RUN.  JUMP.  SURVIVE.  ESCAPE.', {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? 20 : 18}px`,
         color: '#39E8FF',
@@ -83,7 +85,7 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
     if (!compact) {
       this.add
-        .text(GAME_WIDTH / 2, 262, 'THE CORE HAS FALLEN. ONE SMALL UNIT REMAINS.', {
+        .text(WORLD_WIDTH / 2, 262, 'THE CORE HAS FALLEN. ONE SMALL UNIT REMAINS.', {
           fontFamily: FONTS.mono,
           fontSize: '11px',
           color: '#8EA3C9',
@@ -104,7 +106,7 @@ export default class MenuScene extends Phaser.Scene {
     const pitch = compact ? buttonH + 12 : 70;
 
     const makeButton = (index, label, options) =>
-      new NeonButton(this, GAME_WIDTH / 2, firstY + index * pitch, label, {
+      new NeonButton(this, WORLD_WIDTH / 2, firstY + index * pitch, label, {
         width: buttonW,
         height: buttonH,
         fontSize: buttonFont,
@@ -144,7 +146,7 @@ export default class MenuScene extends Phaser.Scene {
     // beside Credits caused a visible overlap on short landscape viewports.
     const starsY = compact ? 42 : 52;
     this.add
-      .text(GAME_WIDTH - 48, starsY, `TOTAL STARS  ${stars} / ${PLAYABLE_LEVEL_COUNT * 3}`, {
+      .text(WORLD_WIDTH - 48, starsY, `TOTAL STARS  ${stars} / ${PLAYABLE_LEVEL_COUNT * 3}`, {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(12 * L.fontScale) : 12}px`,
         color: '#9fb3d9',
@@ -152,7 +154,7 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(1, 0.5);
     if (!compact) {
       this.add
-        .text(GAME_WIDTH - 54, 78, `★ ${saveManager.completedCount()} / 3 SECTORS CLEARED`, {
+        .text(WORLD_WIDTH - 54, 78, `★ ${saveManager.completedCount()} / 3 SECTORS CLEARED`, {
           fontFamily: FONTS.mono,
           fontSize: '10px',
           color: '#6f82a8',
@@ -182,16 +184,16 @@ export default class MenuScene extends Phaser.Scene {
     this.refreshMusicMuteButton();
 
     this.controlHint = this.add
-      .text(GAME_WIDTH / 2, compact ? 654 : 628, '', {
+      .text(WORLD_WIDTH / 2, compact ? 654 : 628, '', {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(13 * L.fontScale) : 12}px`,
         color: '#9aadd0',
         align: 'center',
-        wordWrap: { width: GAME_WIDTH - 80 },
+        wordWrap: { width: WORLD_WIDTH - 80 },
       })
       .setOrigin(0.5);
     this.add
-      .text(GAME_WIDTH / 2, compact ? 684 : 660, 'KEYBOARD  ·  GAMEPAD  ·  TOUCH', {
+      .text(WORLD_WIDTH / 2, compact ? 684 : 660, 'KEYBOARD  ·  GAMEPAD  ·  TOUCH', {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(12 * L.fontScale) : 11}px`,
         color: '#7386ad',
@@ -199,11 +201,11 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // Frame details.
-    this.add.rectangle(GAME_WIDTH / 2, 18, GAME_WIDTH - 48, 1, PALETTE.cyan, 0.2);
-    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT - 18, GAME_WIDTH - 48, 1, PALETTE.magenta, 0.2);
+    this.add.rectangle(WORLD_WIDTH / 2, 18, WORLD_WIDTH - 48, 1, PALETTE.cyan, 0.2);
+    this.add.rectangle(WORLD_WIDTH / 2, WORLD_HEIGHT - 18, WORLD_WIDTH - 48, 1, PALETTE.magenta, 0.2);
     if (!compact) {
       this.add
-        .text(40, GAME_HEIGHT - 42, 'NEON ESCAPE  //  FIRST DRAFT v1.0', {
+        .text(40, WORLD_HEIGHT - 42, 'NEON ESCAPE  //  FIRST DRAFT v1.0', {
           fontFamily: FONTS.mono,
           fontSize: '10px',
           color: '#44526f',

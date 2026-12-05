@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PALETTE, FONTS, GAME_WIDTH, GAME_HEIGHT } from '../config/gameConfig.js';
+import { PALETTE, FONTS, WORLD_WIDTH, WORLD_HEIGHT } from '../config/gameConfig.js';
 import { audio } from '../systems/AudioManager.js';
 
 /**
@@ -95,8 +95,8 @@ export default class NeonButton extends Phaser.GameObjects.Container {
 
       const pointer = {
         id: this.activePointerId,
-        worldX: ((event.clientX - rect.left) / rect.width) * GAME_WIDTH,
-        worldY: ((event.clientY - rect.top) / rect.height) * GAME_HEIGHT,
+        worldX: ((event.clientX - rect.left) / rect.width) * WORLD_WIDTH,
+        worldY: ((event.clientY - rect.top) / rect.height) * WORLD_HEIGHT,
       };
       this.finishPointer(pointer);
     };

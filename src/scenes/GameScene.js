@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
+import { applyRenderCamera } from '../utils/CameraSpace.js';
 import {
-  GAME_WIDTH,
-  GAME_HEIGHT,
+  WORLD_WIDTH,
+  WORLD_HEIGHT,
   FONTS,
   PALETTE,
   rateLevel,
@@ -34,6 +35,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create() {
+    applyRenderCamera(this);
     this.level = LEVELS[this.levelIndex];
     this.theme = getWorldTheme(this.levelIndex);
     this.settings = saveManager.getSettings();
@@ -46,7 +48,7 @@ export default class GameScene extends Phaser.Scene {
 
     this.cameras.main.fadeIn(320, 8, 11, 24);
     this.physics.world.setBounds(0, 0, this.level.width, 1800);
-    this.cameras.main.setBounds(0, 0, this.level.width, GAME_HEIGHT);
+    this.cameras.main.setBounds(0, 0, this.level.width, WORLD_HEIGHT);
 
     this.createGroups();
     this.createBackdrop();
@@ -78,30 +80,30 @@ export default class GameScene extends Phaser.Scene {
 
   createBackdrop() {
     this.bgSky = this.add
-      .tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'bg-sky')
+      .tileSprite(0, 0, WORLD_WIDTH, WORLD_HEIGHT, 'bg-sky')
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(-30);
     this.bgFar = this.add
-      .tileSprite(0, 220, GAME_WIDTH, 500, 'bg-far')
+      .tileSprite(0, 220, WORLD_WIDTH, 500, 'bg-far')
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(-28)
       .setAlpha(0.75);
     this.bgMid = this.add
-      .tileSprite(0, 300, GAME_WIDTH, 420, 'bg-mid')
+      .tileSprite(0, 300, WORLD_WIDTH, 420, 'bg-mid')
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(-26);
     this.bgNear = this.add
-      .tileSprite(0, GAME_HEIGHT - 150, GAME_WIDTH, 150, 'bg-near')
+      .tileSprite(0, WORLD_HEIGHT - 150, WORLD_WIDTH, 150, 'bg-near')
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(-9)
       .setAlpha(0.35);
 
     this.add
-      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, this.theme.accent, 0.035)
+      .rectangle(0, 0, WORLD_WIDTH, WORLD_HEIGHT, this.theme.accent, 0.035)
       .setOrigin(0)
       .setScrollFactor(0)
       .setBlendMode(Phaser.BlendModes.ADD)
@@ -109,8 +111,8 @@ export default class GameScene extends Phaser.Scene {
 
     if (this.settings.effects) {
       this.stars = this.add.particles(0, 0, 'dot', {
-        x: { min: 0, max: GAME_WIDTH },
-        y: { min: 0, max: GAME_HEIGHT * 0.75 },
+        x: { min: 0, max: WORLD_WIDTH },
+        y: { min: 0, max: WORLD_HEIGHT * 0.75 },
         lifespan: { min: 4000, max: 9000 },
         speedY: { min: -12, max: -3 },
         scale: { start: 0.28, end: 0 },
@@ -247,7 +249,7 @@ export default class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.startFollow(this.player, true, 0.1, 0.1, 0, 70);
     cam.setDeadzone(160, 130);
-    cam.setBounds(0, 0, this.level.width, GAME_HEIGHT);
+    cam.setBounds(0, 0, this.level.width, WORLD_HEIGHT);
   }
 
   launchUI() {
@@ -370,7 +372,7 @@ export default class GameScene extends Phaser.Scene {
 
   checkVoid() {
     if (this.isDead || this.isComplete) return;
-    if (this.player.y > GAME_HEIGHT + 140) this.killPlayer();
+    if (this.player.y > WORLD_HEIGHT + 140) this.killPlayer();
   }
 
   handleHazard(hazard) {

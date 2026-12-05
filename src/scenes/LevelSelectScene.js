@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, FONTS, formatTime } from '../config/gameConfig.js';
+import { applyRenderCamera } from '../utils/CameraSpace.js';
+import { WORLD_WIDTH, FONTS, formatTime } from '../config/gameConfig.js';
 import NeonButton from '../ui/NeonButton.js';
 import { createMenuBackground } from '../ui/menuBackground.js';
 import { saveManager } from '../systems/SaveManager.js';
@@ -16,6 +17,7 @@ export default class LevelSelectScene extends Phaser.Scene {
   }
 
   create() {
+    applyRenderCamera(this);
     this.transitioning = false;
     this.cameras.main.fadeIn(320, 8, 11, 24);
     audio.playMusic('menu');
@@ -50,7 +52,7 @@ export default class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0, 0.5);
 
-    this.backButton = new NeonButton(this, GAME_WIDTH - (compact ? 128 : 140), compact ? 52 : 60, 'BACK', {
+    this.backButton = new NeonButton(this, WORLD_WIDTH - (compact ? 128 : 140), compact ? 52 : 60, 'BACK', {
       width: compact ? 190 : 170,
       height: compact ? L.button(56) : 44,
       fontSize: compact ? 20 : 15,
@@ -194,16 +196,16 @@ export default class LevelSelectScene extends Phaser.Scene {
     });
 
     this.infoText = this.add
-      .text(GAME_WIDTH / 2, compact ? 602 : 632, '', {
+      .text(WORLD_WIDTH / 2, compact ? 602 : 632, '', {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(12 * L.fontScale) : 12}px`,
         color: '#8EA3C9',
         align: 'center',
-        wordWrap: { width: GAME_WIDTH - 80 },
+        wordWrap: { width: WORLD_WIDTH - 80 },
       })
       .setOrigin(0.5);
 
-    this.playButton = new NeonButton(this, GAME_WIDTH / 2, compact ? 668 : 676, 'PLAY SELECTED SECTOR', {
+    this.playButton = new NeonButton(this, WORLD_WIDTH / 2, compact ? 668 : 676, 'PLAY SELECTED SECTOR', {
       width: compact ? 430 : 320,
       height: compact ? L.button(56) : 44,
       fontSize: compact ? 20 : 14,
