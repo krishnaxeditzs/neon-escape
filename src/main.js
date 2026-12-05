@@ -18,6 +18,7 @@ import { createTouchControls } from './systems/TouchControls.js';
 import { initControllerNotice } from './ui/ControllerNotice.js';
 import { bootOverlay } from './systems/BootOverlay.js';
 import { haptic } from './systems/HapticManager.js';
+import { mountControllerDebug } from './ui/ControllerDebug.js';
 
 // Load persisted settings and progress before any scene runs.
 bootOverlay.advance(4, 'INITIALIZING GAME ENGINE...');
@@ -166,6 +167,9 @@ document.addEventListener('contextmenu', (event) => {
 
 // Expose for debugging without polluting gameplay modules.
 window.neonEscape = { game, saveManager, audio, input, haptic, bootOverlay };
+if (new URLSearchParams(window.location.search).get('controllerDebug') === '1') {
+  window.neonEscape.controllerDebug = mountControllerDebug(input);
+}
 
 
 // Register the Progressive Web App worker from the GitHub Pages project scope.
