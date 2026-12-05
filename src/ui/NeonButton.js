@@ -69,6 +69,12 @@ export default class NeonButton extends Phaser.GameObjects.Container {
     );
     this.input.cursor = 'pointer';
 
+    // Keep the exact pointer that started this press. On touch screens Phaser
+    // may emit pointerout while a finger is still down (a tiny finger drift is
+    // enough). pointerout must NOT cancel the press; the Scene-level pointerup
+    // event tells us where that same pointer was finally released.
+    this.activePointer = null;
+
     this.on('pointerover', () => {
       if (!this.enabled) return;
       const wasHovered = this.hovered;
@@ -76,15 +82,19 @@ export default class NeonButton extends Phaser.GameObjects.Container {
       if (!wasHovered) playHoverSound();
       this.refreshVisual();
     });
+
     this.on('pointerout', () => {
       if (!this.hovered && !this.pressed) return;
       this.hovered = false;
-      this.pressed = false;
-      this.resetScale();
+      // Do not clear pressed here. Touch pointers can briefly leave the hit
+      // area while the finger is moving toward the release point.
+      if (!this.pressed) this.resetScale();
       this.refreshVisual();
     });
-    this.on('pointerdown', () => {
-      if (!this.enabled) return;
+
+    this.on('pointerdown', (pointer) => {
+      if (!this.enabled || this.activePointer) return;
+      this.activePointer = pointer;
       this.pressed = true;
       this.refreshVisual();
       this.scene.tweens.killTweensOf(this);
@@ -95,13 +105,32 @@ export default class NeonButton extends Phaser.GameObjects.Container {
         ease: 'Quad.easeOut',
       });
     });
-    this.on('pointerup', () => {
-      const wasPressed = this.pressed;
+
+    this._handleScenePointerUp = (pointer, currentlyOver = []) => {
+      if (pointer !== this.activePointer) return;
+
+      const releasedInside = currentlyOver.includes(this);
+      this.activePointer = null;
       this.pressed = false;
       this.resetScale();
       this.refreshVisual();
-      if (wasPressed && this.enabled) this.activate();
-    });
+
+      if (releasedInside && this.enabled) this.activate();
+    };
+
+    this._handleScenePointerUpOutside = (pointer) => {
+      if (pointer !== this.activePointer) return;
+      this.activePointer = null;
+      this.pressed = false;
+      this.resetScale();
+      this.refreshVisual();
+    };
+
+    // POINTER_UP is emitted by Phaser for releases anywhere in the Scene and
+    // includes the objects under the release point. This is more reliable for
+    // touch than depending on a Game Object pointerup after pointerout.
+    this.scene.input.on('pointerup', this._handleScenePointerUp);
+    this.scene.input.on('pointerupoutside', this._handleScenePointerUpOutside);
 
     this.redraw();
     this.applyTint();
@@ -194,5 +223,16 @@ export default class NeonButton extends Phaser.GameObjects.Container {
     audio.sfx('uiClick');
     if (this.clickHandler) this.clickHandler();
     this.emit('activated');
+  }
+
+  destroy(fromScene) {
+    // Scene-level pointer listeners must be removed with the button, otherwise
+    // destroyed menus would retain stale handlers after scene transitions.
+    if (this.scene?.input) {
+      this.scene.input.off('pointerup', this._handleScenePointerUp);
+      this.scene.input.off('pointerupoutside', this._handleScenePointerUpOutside);
+    }
+    this.activePointer = null;
+    super.destroy(fromScene);
   }
 }
