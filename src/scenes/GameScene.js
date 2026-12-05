@@ -79,31 +79,37 @@ export default class GameScene extends Phaser.Scene {
   }
 
   createBackdrop() {
+    // Scroll-factor-zero objects ignore camera scroll. Offset their virtual
+    // positions by the camera's 320x180 centre-zoom correction so they still
+    // cover the full 1920x1080 render target at 1.5x zoom.
+    const fixedX = WORLD_WIDTH / 4;
+    const fixedY = WORLD_HEIGHT / 4;
+
     this.bgSky = this.add
-      .tileSprite(0, 0, WORLD_WIDTH, WORLD_HEIGHT, 'bg-sky')
+      .tileSprite(fixedX, fixedY, WORLD_WIDTH, WORLD_HEIGHT, 'bg-sky')
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(-30);
     this.bgFar = this.add
-      .tileSprite(0, 220, WORLD_WIDTH, 500, 'bg-far')
+      .tileSprite(fixedX, 220 + fixedY, WORLD_WIDTH, 500, 'bg-far')
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(-28)
       .setAlpha(0.75);
     this.bgMid = this.add
-      .tileSprite(0, 300, WORLD_WIDTH, 420, 'bg-mid')
+      .tileSprite(fixedX, 300 + fixedY, WORLD_WIDTH, 420, 'bg-mid')
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(-26);
     this.bgNear = this.add
-      .tileSprite(0, WORLD_HEIGHT - 150, WORLD_WIDTH, 150, 'bg-near')
+      .tileSprite(fixedX, WORLD_HEIGHT - 150 + fixedY, WORLD_WIDTH, 150, 'bg-near')
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(-9)
       .setAlpha(0.35);
 
     this.add
-      .rectangle(0, 0, WORLD_WIDTH, WORLD_HEIGHT, this.theme.accent, 0.035)
+      .rectangle(fixedX, fixedY, WORLD_WIDTH, WORLD_HEIGHT, this.theme.accent, 0.035)
       .setOrigin(0)
       .setScrollFactor(0)
       .setBlendMode(Phaser.BlendModes.ADD)
@@ -111,8 +117,8 @@ export default class GameScene extends Phaser.Scene {
 
     if (this.settings.effects) {
       this.stars = this.add.particles(0, 0, 'dot', {
-        x: { min: 0, max: WORLD_WIDTH },
-        y: { min: 0, max: WORLD_HEIGHT * 0.75 },
+        x: { min: fixedX, max: fixedX + WORLD_WIDTH },
+        y: { min: fixedY, max: fixedY + WORLD_HEIGHT * 0.75 },
         lifespan: { min: 4000, max: 9000 },
         speedY: { min: -12, max: -3 },
         scale: { start: 0.28, end: 0 },
