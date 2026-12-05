@@ -162,3 +162,19 @@ document.addEventListener('contextmenu', (event) => {
 
 // Expose for debugging without polluting gameplay modules.
 window.neonEscape = { game, saveManager, audio, input, haptic, bootOverlay };
+
+
+// Register the Progressive Web App worker from the GitHub Pages project scope.
+// The app remains playable online if service workers are unavailable.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}sw.js`, {
+        scope: import.meta.env.BASE_URL,
+        updateViaCache: 'none',
+      })
+      .catch((error) => {
+        console.warn('[NEON ESCAPE] Offline support could not be enabled:', error);
+      });
+  }, { once: true });
+}
