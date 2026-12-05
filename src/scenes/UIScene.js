@@ -12,7 +12,7 @@ import { getLayout } from '../ui/ResponsiveUI.js';
 
 const DEVICE_PROMPTS = {
   keyboard: 'SPACE  JUMP     SHIFT  DASH     ESC  PAUSE',
-  gamepad: 'A  JUMP     X  DASH     START  PAUSE',
+  gamepad: 'CONFIRM  JUMP     DASH  ACTION     START  PAUSE',
   touch: 'TOUCH CONTROLS ACTIVE',
 };
 

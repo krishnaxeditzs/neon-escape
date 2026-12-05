@@ -180,7 +180,13 @@ class InputManager {
     if (!pad) return;
     const name = formatControllerName(pad.id);
     const isNew = !this.pads.has(pad.index);
-    this.pads.set(pad.index, { name });
+    const previous = this.pads.get(pad.index);
+    this.pads.set(pad.index, {
+      name,
+      mapping: pad.mapping || 'generic',
+      missingPolls: 0,
+      lastActivityAt: previous?.lastActivityAt || 0,
+    });
     if (this.activePadIndex === null) this.activePadIndex = pad.index;
     this.gamepadActive = true;
     this.gamepadName = name;
@@ -228,51 +234,91 @@ class InputManager {
     this.stickAxis = 0;
   }
 
-  /** Hot-plug polling: browsers only expose pads while connected. */
+  /** True when a pad is being actively used, rather than merely connected. */
+  padHasActivity(pad) {
+    const axisActive = (pad.axes || []).some((value) =>
+      Number.isFinite(value) && Math.abs(value) > DEADZONE
+    );
+    const buttonActive = (pad.buttons || []).some((item) =>
+      Boolean(item?.pressed) || Number(item?.value || 0) > 0.35
+    );
+    return axisActive || buttonActive;
+  }
+
+  /** Hot-plug polling: also works when a controller was connected before page load. */
   pollGamepad() {
-    if (!navigator.getGamepads) return;
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+
     let snapshot;
     try {
-      snapshot = navigator.getGamepads();
+      snapshot = Array.from(navigator.getGamepads() || []);
     } catch (error) {
       return;
     }
+
+    const connected = snapshot.filter((pad) => pad && pad.connected);
     const seen = new Set();
-    let active = null;
-    for (const pad of snapshot) {
-      if (!pad || !pad.connected) continue;
+
+    for (const pad of connected) {
       seen.add(pad.index);
       if (!this.pads.has(pad.index)) this.registerPad(pad, true);
-      if (pad.index === this.activePadIndex) active = pad;
+
+      const record = this.pads.get(pad.index);
+      if (record) {
+        record.missingPolls = 0;
+        record.mapping = pad.mapping || record.mapping || 'generic';
+      }
+
+      // If another connected controller is actually used, make it active.
+      if (this.padHasActivity(pad) && pad.index !== this.activePadIndex) {
+        this.activePadIndex = pad.index;
+        this.clearPadState();
+        this.recompute();
+      }
     }
 
-    // Pads can vanish without firing an event (browser focus changes).
-    for (const index of [...this.pads.keys()]) {
-      if (!seen.has(index)) this.removePad(index, true);
+    // Some browsers briefly return an empty slot during focus changes.
+    // Require three missed polls before treating that as a real disconnect.
+    for (const [index, record] of [...this.pads.entries()]) {
+      if (seen.has(index)) continue;
+      record.missingPolls = (record.missingPolls || 0) + 1;
+      if (record.missingPolls >= 3) this.removePad(index, true);
     }
 
-    if (!active && this.pads.size) {
-      this.activePadIndex = this.pads.keys().next().value;
-      active = Array.from(snapshot).find((pad) => pad && pad.connected && pad.index === this.activePadIndex) || null;
+    let active = connected.find((pad) => pad.index === this.activePadIndex) || null;
+    if (!active && connected.length) {
+      active = connected.find((pad) => this.padHasActivity(pad)) || connected[0];
+      this.activePadIndex = active.index;
+      this.clearPadState();
+      this.recompute();
     }
+
+    this.gamepadActive = this.pads.size > 0;
+    this.gamepadName = this.controllerName;
 
     if (!active) {
-      if (this.gamepadActive) {
-        this.gamepadActive = false;
+      if (Object.values(this.padState).some(Boolean)) {
         this.clearPadState();
         this.recompute();
       }
       return;
     }
 
-    this.gamepadActive = true;
     this.readPad(active);
   }
 
   readPad(pad) {
-    const axisX = pad.axes[0] || 0;
-    const axisY = pad.axes[1] || 0;
-    const button = (i) => Boolean(pad.buttons[i] && pad.buttons[i].pressed);
+    const axes = pad.axes || [];
+    const axisX = Number(axes[0]) || 0;
+    const axisY = Number(axes[1]) || 0;
+
+    // Use the standard Gamepad layout, which is also the safest fallback when
+    // a Bluetooth controller reports an empty mapping string. Read both digital
+    // pressed flags and analog trigger values.
+    const button = (index) => {
+      const item = pad.buttons?.[index];
+      return Boolean(item?.pressed) || Number(item?.value || 0) > 0.55;
+    };
 
     const next = {
       left: axisX < -DEADZONE || button(14),
@@ -284,23 +330,18 @@ class InputManager {
       up: button(12) || axisY < -AXIS_TRIGGER,
       down: button(13) || axisY > AXIS_TRIGGER,
       confirm: button(0),
-      back: button(1),
+      back: button(1) || button(8),
     };
 
-    if (
-      next.left ||
-      next.right ||
-      next.jump ||
-      next.dash ||
-      next.up ||
-      next.down ||
-      next.confirm ||
-      next.pause
-    ) {
+    if (this.padHasActivity(pad)) {
+      const record = this.pads.get(pad.index);
+      if (record) record.lastActivityAt = performance.now();
       this.setDevice('gamepad');
     }
 
-    this.stickAxis = Math.abs(axisX) > DEADZONE ? Math.max(-1, Math.min(1, axisX)) : 0;
+    this.stickAxis = Math.abs(axisX) > DEADZONE
+      ? Math.max(-1, Math.min(1, axisX))
+      : 0;
 
     let changed = false;
     ACTIONS.forEach((action) => {

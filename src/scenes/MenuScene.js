@@ -13,7 +13,7 @@ import { getLayout, bindResponsiveResize } from '../ui/ResponsiveUI.js';
 
 const CONTROL_HINTS = {
   keyboard: 'A / D  MOVE     SPACE  JUMP     SHIFT  DASH     ESC  PAUSE',
-  gamepad: 'STICK / D-PAD  MOVE     A  JUMP     X  DASH     START  PAUSE',
+  gamepad: 'STICK / D-PAD  MOVE     CONFIRM  JUMP     DASH  ACTION     START  PAUSE',
   touch: 'TOUCH CONTROLS ACTIVE     SWIPE-FREE BUTTONS BELOW',
 };
 
