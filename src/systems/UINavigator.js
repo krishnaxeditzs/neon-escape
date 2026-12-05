@@ -197,7 +197,10 @@ export default class UINavigator {
     const items = scope.items;
     if (!items.length) return;
     for (let step = 0; step < items.length; step += 1) {
-      const next = wrap(scope.selected + direction, items.length);
+      // Advance from the original selection by each step. Previously this
+      // recalculated the same disabled item on every loop and could leave
+      // keyboard/gamepad navigation stuck.
+      const next = wrap(scope.selected + direction * (step + 1), items.length);
       const item = items[next];
       if (!item || item.enabled === false) continue;
       scope.selected = next;
