@@ -42,6 +42,92 @@ const TRACKS = {
     arpType: 'triangle',
     arpLength: 0.12,
   },
+  // One loop per sector, so entering a world also changes the ambience.
+  valley: {
+    bpm: 112,
+    padGain: 0.06,
+    bassGain: 0.08,
+    arpGain: 0.05,
+    chords: [
+      [57, 60, 64],
+      [55, 59, 62],
+      [53, 57, 60],
+      [52, 55, 59],
+    ],
+    bass: [45, 45, 41, 43],
+    arp: [72, 76, 79, 76, 74, 77, 81, 77],
+    hats: false,
+    arpType: 'sine',
+    arpLength: 0.5,
+  },
+  factory: {
+    bpm: 142,
+    padGain: 0.045,
+    bassGain: 0.12,
+    arpGain: 0.05,
+    chords: [
+      [45, 48, 52],
+      [43, 46, 50],
+      [41, 44, 48],
+      [48, 51, 55],
+    ],
+    bass: [33, 33, 40, 33, 36, 33, 38, 40],
+    arp: [69, 72, 76, 72, 69, 74, 77, 74],
+    hats: true,
+    arpType: 'triangle',
+    arpLength: 0.14,
+  },
+  frozen: {
+    bpm: 96,
+    padGain: 0.075,
+    bassGain: 0.07,
+    arpGain: 0.045,
+    chords: [
+      [50, 53, 57],
+      [48, 52, 55],
+      [46, 50, 53],
+      [45, 48, 52],
+    ],
+    bass: [38, 38, 36, 33],
+    arp: [74, 77, 81, 77, 75, 79, 82, 79],
+    hats: false,
+    arpType: 'sine',
+    arpLength: 0.55,
+  },
+  shadow: {
+    bpm: 104,
+    padGain: 0.07,
+    bassGain: 0.085,
+    arpGain: 0.04,
+    chords: [
+      [44, 47, 51],
+      [43, 46, 50],
+      [41, 44, 49],
+      [46, 49, 53],
+    ],
+    bass: [32, 32, 39, 34],
+    arp: [68, 71, 75, 74, 68, 73, 76, 75],
+    hats: false,
+    arpType: 'triangle',
+    arpLength: 0.42,
+  },
+  core: {
+    bpm: 154,
+    padGain: 0.05,
+    bassGain: 0.13,
+    arpGain: 0.055,
+    chords: [
+      [45, 48, 52],
+      [44, 47, 51],
+      [43, 46, 50],
+      [42, 45, 49],
+    ],
+    bass: [33, 33, 33, 40, 36, 33, 38, 40],
+    arp: [81, 84, 88, 84, 81, 86, 89, 86],
+    hats: true,
+    arpType: 'triangle',
+    arpLength: 0.12,
+  },
 };
 
 class AudioManager {
@@ -51,12 +137,14 @@ class AudioManager {
     this.musicBus = null;
     this.sfxBus = null;
     this.noiseBuffer = null;
-    this.settings = { master: 0.8, music: 0.55, sfx: 0.8 };
+    this.settings = { master: 0.8, music: 0.55, sfx: 0.8, musicMuted: false };
     this.track = null;
     this.timer = null;
     this.nextTime = 0;
     this.step = 0;
     this.pendingTrack = null;
+    this.musicMuted = false;
+    this.musicPaused = false;
     this.failed = false;
   }
 
@@ -142,14 +230,54 @@ class AudioManager {
   applyVolumes() {
     if (!this.ctx) return;
     const { master, music, sfx } = this.settings;
-    this.master.gain.value = master * 0.9;
-    this.musicBus.gain.value = music * 0.34;
-    this.sfxBus.gain.value = sfx * 0.6;
+    const now = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(master * 0.9, now, 0.02);
+    const musicLevel = this.musicMuted || this.musicPaused ? 0 : music * 0.34;
+    this.musicBus.gain.setTargetAtTime(musicLevel, now, 0.025);
+    this.sfxBus.gain.setTargetAtTime(sfx * 0.6, now, 0.02);
   }
 
   configure(settings) {
     if (!settings) return;
     this.settings = { ...this.settings, ...settings };
+    this.musicMuted = Boolean(this.settings.musicMuted);
+    this.applyVolumes();
+  }
+
+  get isMusicMuted() {
+    return this.musicMuted;
+  }
+
+  setMusicMuted(muted) {
+    this.musicMuted = Boolean(muted);
+    this.settings.musicMuted = this.musicMuted;
+    this.applyVolumes();
+    return this.musicMuted;
+  }
+
+  toggleMusicMuted() {
+    return this.setMusicMuted(!this.musicMuted);
+  }
+
+  pauseMusic() {
+    this.musicPaused = true;
+    if (this.timer) window.clearInterval(this.timer);
+    this.timer = null;
+    // Keep the current track and step so Resume can continue from this point.
+    this.applyVolumes();
+  }
+
+  resumeMusic() {
+    this.musicPaused = false;
+    if (this.ctx?.state === 'running' && this.track) {
+      this.nextTime = this.ctx.currentTime + 0.06;
+      if (!this.timer) {
+        this.timer = window.setInterval(() => this.schedule(), 90);
+        this.schedule();
+      }
+    } else if (this.pendingTrack) {
+      this.resume();
+    }
     this.applyVolumes();
   }
 
@@ -164,6 +292,10 @@ class AudioManager {
   // ---------------------------------------------------------------- music ---
   playMusic(name) {
     if (!TRACKS[name]) return;
+    // A scene requesting a track is an intentional transition back into
+    // playback (for example Restart or returning to the main menu).
+    this.musicPaused = false;
+
     if (!this.ctx) {
       this.pendingTrack = name;
       this.bindUnlock();
@@ -175,13 +307,21 @@ class AudioManager {
       this.resume();
       return;
     }
-    if (this.track === name && this.timer) return;
-    this.stopMusic();
-    this.track = name;
-    this.step = 0;
+
+    if (this.track !== name) {
+      this.stopMusic();
+      this.track = name;
+      this.step = 0;
+    }
+    if (this.timer) {
+      this.applyVolumes();
+      return;
+    }
+
     this.nextTime = this.ctx.currentTime + 0.06;
     this.timer = window.setInterval(() => this.schedule(), 90);
     this.schedule();
+    this.applyVolumes();
   }
 
   stopMusic() {
@@ -344,6 +484,11 @@ class AudioManager {
       case 'death':
         this.glide(380, 55, t, 0.7, 'sawtooth', 0.16, bus);
         this.noise(t, 0.5, 0.12, 700, bus);
+        break;
+      case 'sectorEnter':
+        [392, 523, 659, 784, 1047].forEach((f, i) =>
+          this.tone(f, t + i * 0.07, 0.42, 'sine', 0.1, bus, { attack: 0.02 })
+        );
         break;
       case 'portal':
         [523, 659, 784, 1047, 1319].forEach((f, i) =>

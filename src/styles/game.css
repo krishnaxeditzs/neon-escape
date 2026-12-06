@@ -38,11 +38,28 @@ body {
 #app {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
 /* Safe-area padding shrinks the canvas parent, so Phaser's FIT scaling keeps
    the whole stage inside notches and rounded corners. */
+/* Fullscreen targets the app shell rather than the canvas, because the DOM
+   touch pads (DASH / JUMP / pause) and the rotate overlay are siblings of the
+   canvas. Keep the shell exactly viewport-sized so Phaser's FIT scaling and
+   the safe-area insets behave the same in and out of fullscreen. */
+#app:fullscreen,
+#app:-webkit-full-screen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background: #080b18;
+}
+
 #game-container {
   position: absolute;
   top: env(safe-area-inset-top);
@@ -64,6 +81,10 @@ body {
   inset: 0;
   z-index: 20;
   pointer-events: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -87,6 +108,13 @@ body {
 
 .touch-btn {
   pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-appearance: none;
+  appearance: none;
+  outline: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -106,7 +134,12 @@ body {
   backdrop-filter: blur(4px);
   touch-action: none;
   cursor: pointer;
-  transition: transform 90ms ease, background 90ms ease, border-color 90ms ease;
+  will-change: transform, background-color, box-shadow;
+  transition:
+    transform 85ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 110ms ease,
+    border-color 110ms ease,
+    box-shadow 110ms ease;
 }
 
 .touch-dir {
@@ -143,9 +176,26 @@ body {
 }
 
 .touch-btn.is-pressed {
-  transform: scale(0.92);
-  background: rgba(57, 232, 255, 0.22);
+  transform: translateY(2px) scale(0.9);
+  background: rgba(57, 232, 255, 0.28);
   border-color: var(--cyan);
+  box-shadow:
+    0 0 26px rgba(57, 232, 255, 0.38),
+    inset 0 0 24px rgba(57, 232, 255, 0.2);
+}
+
+.touch-dash.is-pressed {
+  border-color: var(--magenta);
+  box-shadow:
+    0 0 26px rgba(255, 61, 174, 0.38),
+    inset 0 0 24px rgba(255, 61, 174, 0.2);
+}
+
+.touch-action.is-pressed {
+  border-color: var(--purple);
+  box-shadow:
+    0 0 26px rgba(157, 77, 255, 0.38),
+    inset 0 0 24px rgba(157, 77, 255, 0.2);
 }
 
 .touch-pause {

@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
+import { applyRenderCamera } from '../utils/CameraSpace.js';
 import {
-  GAME_WIDTH,
-  GAME_HEIGHT,
+  WORLD_WIDTH,
+  WORLD_HEIGHT,
   FONTS,
   PALETTE,
   rateLevel,
@@ -11,8 +12,10 @@ import ExitPortal from '../entities/ExitPortal.js';
 import Powerup from '../entities/Powerup.js';
 import Platform, { VanishingPlatform } from '../objects/Platform.js';
 import Ramp from '../objects/Ramp.js';
-import { SpikeStrip, LaserBarrier, ElectricHazard } from '../objects/Hazard.js';
+import { SpikeStrip, LaserBarrier, ElectricHazard, OrbitingHazard } from '../objects/Hazard.js';
 import MovingPlatform from '../objects/MovingPlatform.js';
+import SectorEnvironment from '../objects/SectorEnvironment.js';
+import TeleportGate from '../objects/TeleportGate.js';
 import Orb from '../objects/Collectible.js';
 import PowerupSystem from '../systems/PowerupSystem.js';
 import CheckpointSystem from '../systems/CheckpointSystem.js';
@@ -22,7 +25,8 @@ import { audio } from '../systems/AudioManager.js';
 import { input } from '../systems/InputManager.js';
 import { haptic } from '../systems/HapticManager.js';
 import { LEVELS } from '../levels/levelData.js';
-import { getWorldTheme } from '../levels/worldData.js';
+import { getWorldTheme, getLevelNumber } from '../levels/worldData.js';
+import { sectorArt } from '../levels/sectorThemes.js';
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -34,8 +38,10 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create() {
+    applyRenderCamera(this);
     this.level = LEVELS[this.levelIndex];
     this.theme = getWorldTheme(this.levelIndex);
+    this.sector = this.theme.sector;
     this.settings = saveManager.getSettings();
     this.stats = { timeMs: 0, deaths: 0, orbs: 0, energy: 0, score: 0 };
     this.isDead = false;
@@ -46,7 +52,7 @@ export default class GameScene extends Phaser.Scene {
 
     this.cameras.main.fadeIn(320, 8, 11, 24);
     this.physics.world.setBounds(0, 0, this.level.width, 1800);
-    this.cameras.main.setBounds(0, 0, this.level.width, GAME_HEIGHT);
+    this.cameras.main.setBounds(0, 0, this.level.width, WORLD_HEIGHT);
 
     this.createGroups();
     this.createBackdrop();
@@ -56,8 +62,9 @@ export default class GameScene extends Phaser.Scene {
     this.setupCamera();
     this.launchUI();
     this.attachLifecycle();
+    this.maybeShowSectorIntro();
 
-    audio.playMusic('game');
+    audio.playMusic(this.sector.music);
     const touch = this.registry.get('touch');
     if (touch) {
       touch.setMode(this.settings.touchMode);
@@ -77,40 +84,18 @@ export default class GameScene extends Phaser.Scene {
   }
 
   createBackdrop() {
-    this.bgSky = this.add
-      .tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'bg-sky')
-      .setOrigin(0)
-      .setScrollFactor(0)
-      .setDepth(-30);
-    this.bgFar = this.add
-      .tileSprite(0, 220, GAME_WIDTH, 500, 'bg-far')
-      .setOrigin(0)
-      .setScrollFactor(0)
-      .setDepth(-28)
-      .setAlpha(0.75);
-    this.bgMid = this.add
-      .tileSprite(0, 300, GAME_WIDTH, 420, 'bg-mid')
-      .setOrigin(0)
-      .setScrollFactor(0)
-      .setDepth(-26);
-    this.bgNear = this.add
-      .tileSprite(0, GAME_HEIGHT - 150, GAME_WIDTH, 150, 'bg-near')
-      .setOrigin(0)
-      .setScrollFactor(0)
-      .setDepth(-9)
-      .setAlpha(0.35);
+    // Each sector owns its sky, parallax silhouettes, atmosphere wash, ambient
+    // particles and decorations; see SectorEnvironment and sectorThemes.js.
+    this.environment = new SectorEnvironment(this, this.sector, this.level, this.settings);
 
-    this.add
-      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, this.theme.accent, 0.035)
-      .setOrigin(0)
-      .setScrollFactor(0)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(-19);
+    // Effect emitters keep the render-camera centre-zoom correction.
+    const fixedX = WORLD_WIDTH / 4;
+    const fixedY = WORLD_HEIGHT / 4;
 
     if (this.settings.effects) {
       this.stars = this.add.particles(0, 0, 'dot', {
-        x: { min: 0, max: GAME_WIDTH },
-        y: { min: 0, max: GAME_HEIGHT * 0.75 },
+        x: { min: fixedX, max: fixedX + WORLD_WIDTH },
+        y: { min: fixedY, max: fixedY + WORLD_HEIGHT * 0.75 },
         lifespan: { min: 4000, max: 9000 },
         speedY: { min: -12, max: -3 },
         scale: { start: 0.28, end: 0 },
@@ -150,24 +135,36 @@ export default class GameScene extends Phaser.Scene {
   }
 
   buildLevel() {
+    const art = sectorArt(this.sector.id);
     const platformOptions = {
-      themeIndex: this.level.themeIndex || this.theme.number,
+      // Sector-specific tile art, shape language included.
+      tileKey: art.platform,
+      vanishTileKey: art.vanishing,
       accent: this.theme.accent,
     };
-    this.level.platforms.forEach((def) => new Platform(this, def, platformOptions));
+    this.solidPlatforms = this.level.platforms.map(
+      (def) => new Platform(this, def, platformOptions)
+    );
 
-    this.level.spikes?.forEach((def) => new SpikeStrip(this, def));
+    const spikeOptions = { tileKey: art.spike };
+    this.level.spikes?.forEach((def) => new SpikeStrip(this, def, spikeOptions));
     this.ramps = (this.level.ramps || []).map(
       (def) => new Ramp(this, def, { accent: this.theme.accent })
     );
     this.slopeSystem = new SlopeSystem(this, this.ramps);
-    this.lasers = (this.level.lasers || []).map((def) => new LaserBarrier(this, def));
-    this.electrics = (this.level.electrics || []).map((def) => new ElectricHazard(this, def));
+    const hazardOptions = { accent: this.sector.palette.accent2 };
+    this.lasers = (this.level.lasers || []).map(
+      (def) => new LaserBarrier(this, def, hazardOptions)
+    );
+    this.electrics = (this.level.electrics || []).map(
+      (def) => new ElectricHazard(this, def, hazardOptions)
+    );
     this.vanishPlatforms = (this.level.vanishingPlatforms || []).map(
       (def) => new VanishingPlatform(this, def, platformOptions)
     );
+    const movingOptions = { tileKey: art.moving, accent: this.theme.accent };
     this.movingPlatforms = (this.level.movingPlatforms || []).map(
-      (def) => new MovingPlatform(this, def)
+      (def) => new MovingPlatform(this, def, movingOptions)
     );
 
     this.checkpointSystem = new CheckpointSystem(
@@ -188,6 +185,7 @@ export default class GameScene extends Phaser.Scene {
     });
 
     this.portal = new ExitPortal(this, this.level.exit.x, this.level.exit.y, this.theme.accent);
+    this.createSectorMechanics();
     this.createHints();
   }
 
@@ -247,16 +245,18 @@ export default class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.startFollow(this.player, true, 0.1, 0.1, 0, 70);
     cam.setDeadzone(160, 130);
-    cam.setBounds(0, 0, this.level.width, GAME_HEIGHT);
+    cam.setBounds(0, 0, this.level.width, WORLD_HEIGHT);
   }
 
   launchUI() {
     this.scene.launch('UIScene', {
       levelIndex: this.levelIndex,
+      stageNumber: getLevelNumber(this.levelIndex),
       levelName: this.level.name,
       objective: this.level.objective,
       intro: this.level.intro,
       theme: this.theme,
+      sector: this.sector,
     });
   }
 
@@ -269,6 +269,8 @@ export default class GameScene extends Phaser.Scene {
 
   cleanup() {
     document.removeEventListener('visibilitychange', this.visibilityHandler);
+    this.environment?.destroy();
+    this.environment = null;
     const touch = this.registry.get('touch');
     if (touch) touch.hide();
     if (this.scene.isActive('UIScene') || this.scene.isPaused('UIScene')) {
@@ -308,7 +310,8 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.player.update(dt, input);
-    this.updateParallax(time);
+    this.environment.update(time);
+    this.updateSectorMechanics(time, dt);
     this.movingPlatforms.forEach((mp) => mp.update(dt));
     this.carryPlayer();
     this.vanishPlatforms.forEach((vp) => vp.update(time));
@@ -330,11 +333,105 @@ export default class GameScene extends Phaser.Scene {
     input.endFrame();
   }
 
-  updateParallax(time) {
-    const scroll = this.cameras.main.scrollX;
-    this.bgFar.tilePositionX = scroll * 0.08;
-    this.bgMid.tilePositionX = scroll * 0.2;
-    this.bgNear.tilePositionX = scroll * 0.55 + time * 0.012;
+  /** Sector mechanics: teleport relays, orbiting hazards, crosswind, ice. */
+  createSectorMechanics() {
+    const accent = this.sector.palette.accent2;
+    this.portals = (this.level.portals || []).map(
+      (def) => new TeleportGate(this, def, this.sector.palette.accent)
+    );
+    this.portalCooldown = 0;
+    this.orbitingHazards = (this.level.orbits || []).map(
+      (def) => new OrbitingHazard(this, def, { accent: this.sector.palette.accent })
+    );
+    this.slipperyPlatforms = (this.level.platforms || []).filter((def) => def.slippery);
+
+    this.windZones = (this.level.wind || []).map((def, index) => {
+      const visual = this.add
+        .rectangle(def.x, def.y, def.w, def.h, accent, 0.045)
+        .setOrigin(0)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(-8);
+      const streaks = [];
+      for (let i = 0; i < 4; i += 1) {
+        streaks.push(
+          this.add
+            .rectangle(def.x + 12, def.y + 16 + i * (def.h / 5), def.w * 0.34, 2, accent, 0.16)
+            .setOrigin(0)
+            .setBlendMode(Phaser.BlendModes.ADD)
+            .setDepth(-7)
+        );
+      }
+      return { def, visual, streaks, offset: index * 0.23 };
+    });
+  }
+
+  updateSectorMechanics(time, dt) {
+    this.orbitingHazards?.forEach((hazard) => hazard.update(time));
+    this.windZones?.forEach((zone) => {
+      const drift = (time * 0.00016 + zone.offset) % 1;
+      zone.streaks.forEach((streak, i) => {
+        streak.x = zone.def.x + ((drift + i * 0.24) % 1) * zone.def.w * 0.55;
+      });
+    });
+    this.applyWind(dt);
+    this.applyGroundGrip();
+    this.checkPortals();
+  }
+
+  applyWind(dt) {
+    if (!this.windZones?.length || this.isDead || this.isComplete) return;
+    const seconds = dt / 1000;
+    const { x, y } = this.player;
+    this.windZones.forEach(({ def }) => {
+      const inside = x > def.x && x < def.x + def.w && y > def.y && y < def.y + def.h;
+      if (inside) this.player.body.velocity.x += (def.forceX ?? 260) * seconds;
+    });
+  }
+
+  applyGroundGrip() {
+    let grip = 1;
+    const body = this.player.body;
+    if (body?.blocked?.down && this.slipperyPlatforms?.length) {
+      const bottom = body.bottom;
+      const { x } = this.player;
+      const sliding = this.slipperyPlatforms.some(
+        (def) => x > def.x - 4 && x < def.x + def.w + 4 && Math.abs(bottom - def.y) < 12
+      );
+      if (sliding) grip = 0.24;
+    }
+    this.player.groundGrip = grip;
+  }
+
+  checkPortals() {
+    if (!this.portals?.length || this.isDead || this.isComplete) return;
+    this.portalCooldown = Math.max(0, this.portalCooldown - 18);
+    if (this.portalCooldown > 0) return;
+    const gate = this.portals.find((entry) => entry.contains(this.player.x, this.player.y));
+    if (!gate) return;
+    this.player.body.reset(gate.toX, gate.toY - 34);
+    this.portalCooldown = 900;
+    this.cameras.main.flash(160, 157, 77, 255);
+    this.playerEffect('specialOrb', { x: gate.toX, y: gate.toY });
+    audio.sfx('portal');
+  }
+
+  /**
+   * One sector transition per sector entry. Shown as a brief overlay, never
+   * between stages of the same sector, and it pauses gameplay so no time,
+   * hazards or platform timers run behind it.
+   */
+  maybeShowSectorIntro() {
+    if (this.registry.get('lastSector') === this.sector.id) return;
+    this.registry.set('lastSector', this.sector.id);
+    this.registry.set('introLevel', this.levelIndex);
+    this.scene.launch('SectorIntroScene', {
+      sector: this.sector,
+      stageNumber: getLevelNumber(this.levelIndex),
+      stageName: this.level.name,
+    });
+    const touch = this.registry.get('touch');
+    if (touch) touch.hide();
+    this.scene.pause();
   }
 
   carryPlayer() {
@@ -370,7 +467,7 @@ export default class GameScene extends Phaser.Scene {
 
   checkVoid() {
     if (this.isDead || this.isComplete) return;
-    if (this.player.y > GAME_HEIGHT + 140) this.killPlayer();
+    if (this.player.y > WORLD_HEIGHT + 140) this.killPlayer();
   }
 
   handleHazard(hazard) {

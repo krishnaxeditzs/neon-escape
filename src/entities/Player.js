@@ -57,6 +57,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     this.jumpReleased = true;
     this.jumpCutApplied = true;
     this.rampGrounded = false;
+    // 1 = normal grip, lower values slide (Frozen Peaks ice).
+    this.groundGrip = 1;
     this.lastFeet = null;
     this.time = 0;
 
@@ -150,7 +152,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       this.facing = axis > 0 ? 1 : -1;
       this.setFlipX(this.facing < 0);
     } else {
-      const friction = this.onGround ? P.groundFriction : P.airFriction;
+      const friction = this.onGround ? P.groundFriction * (this.groundGrip ?? 1) : P.airFriction;
       this.body.velocity.x = moveTowards(this.body.velocity.x, 0, friction * dt);
     }
   }

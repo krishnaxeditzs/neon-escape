@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT, FONTS } from '../config/gameConfig.js';
+import { applyRenderCamera } from '../utils/CameraSpace.js';
+import { WORLD_WIDTH, WORLD_HEIGHT, FONTS } from '../config/gameConfig.js';
 import NeonButton from '../ui/NeonButton.js';
 import { createPanel } from '../ui/menuBackground.js';
 import { input } from '../systems/InputManager.js';
@@ -17,17 +18,22 @@ export default class PauseScene extends Phaser.Scene {
   }
 
   create() {
+    applyRenderCamera(this);
+    // Pause the soundtrack together with gameplay. SFX remain available for
+    // pause-menu interaction, and the same track resumes from its next beat.
+    audio.pauseMusic();
+
     const L = getLayout(this);
     const compact = L.compact;
 
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x03060f, 0.75).setOrigin(0);
+    this.add.rectangle(0, 0, WORLD_WIDTH, WORLD_HEIGHT, 0x03060f, 0.75).setOrigin(0);
     const panel = compact
       ? { x: 330, y: 104, w: 620, h: 552 }
       : { x: 390, y: 138, w: 500, h: 450 };
     createPanel(this, panel.x, panel.y, panel.w, panel.h, 0x39e8ff);
 
     this.add
-      .text(GAME_WIDTH / 2, compact ? 164 : 190, 'PAUSED', {
+      .text(WORLD_WIDTH / 2, compact ? 164 : 190, 'PAUSED', {
         fontFamily: FONTS.display,
         fontSize: `${compact ? 48 : 40}px`,
         color: '#EAF7FF',
@@ -36,7 +42,7 @@ export default class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setShadow(0, 0, '#39E8FF', 20, true, true);
     this.add
-      .text(GAME_WIDTH / 2, compact ? 210 : 228, `SECTOR ${String(this.levelIndex + 1).padStart(2, '0')}`, {
+      .text(WORLD_WIDTH / 2, compact ? 210 : 228, `SECTOR ${String(this.levelIndex + 1).padStart(2, '0')}`, {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(13 * L.fontScale) : 11}px`,
         color: '#8EA3C9',
@@ -49,26 +55,26 @@ export default class PauseScene extends Phaser.Scene {
     const firstY = compact ? 262 : 292;
 
     this.buttons = [
-      new NeonButton(this, GAME_WIDTH / 2, firstY, 'RESUME', {
+      new NeonButton(this, WORLD_WIDTH / 2, firstY, 'RESUME', {
         width,
         height,
         fontSize: compact ? 22 : 20,
         primary: true,
         onClick: () => this.resumeGame(),
       }),
-      new NeonButton(this, GAME_WIDTH / 2, firstY + pitch, 'RESTART LEVEL', {
+      new NeonButton(this, WORLD_WIDTH / 2, firstY + pitch, 'RESTART LEVEL', {
         width,
         height,
         fontSize: compact ? 22 : 20,
         onClick: () => this.restartLevel(),
       }),
-      new NeonButton(this, GAME_WIDTH / 2, firstY + pitch * 2, 'SETTINGS', {
+      new NeonButton(this, WORLD_WIDTH / 2, firstY + pitch * 2, 'SETTINGS', {
         width,
         height,
         fontSize: compact ? 22 : 20,
         onClick: () => this.openSettings(),
       }),
-      new NeonButton(this, GAME_WIDTH / 2, firstY + pitch * 3, 'MAIN MENU', {
+      new NeonButton(this, WORLD_WIDTH / 2, firstY + pitch * 3, 'MAIN MENU', {
         width,
         height,
         fontSize: compact ? 22 : 20,
@@ -87,7 +93,7 @@ export default class PauseScene extends Phaser.Scene {
     });
 
     this.add
-      .text(GAME_WIDTH / 2, compact ? 640 : 548, 'ESC / B RESUMES', {
+      .text(WORLD_WIDTH / 2, compact ? 640 : 548, 'ESC / B RESUMES', {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(11 * L.fontScale) : 10}px`,
         color: '#526285',
@@ -101,6 +107,7 @@ export default class PauseScene extends Phaser.Scene {
 
   resumeGame() {
     const gameScene = this.scene.get('GameScene');
+    audio.resumeMusic();
     gameScene.resumeFromPause();
     this.nav?.dispose();
     this.scene.resume('GameScene');

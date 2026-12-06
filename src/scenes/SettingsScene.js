@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT, FONTS } from '../config/gameConfig.js';
+import { applyRenderCamera } from '../utils/CameraSpace.js';
+import { WORLD_WIDTH, WORLD_HEIGHT, FONTS } from '../config/gameConfig.js';
 import NeonButton from '../ui/NeonButton.js';
 import SettingsRow from '../ui/SettingsRow.js';
 import { createMenuBackground, createPanel } from '../ui/menuBackground.js';
@@ -27,10 +28,12 @@ export default class SettingsScene extends Phaser.Scene {
   }
 
   create() {
+    applyRenderCamera(this);
     this.modal = null;
     this.scrollY = 0;
     this.cameras.main.fadeIn(260, 8, 11, 24);
-    audio.playMusic('menu');
+    // Settings opened from the pause menu must not restart the soundtrack.
+    if (this.returnTo !== 'PauseScene') audio.playMusic('menu');
     this.bg = createMenuBackground(this);
 
     const L = getLayout(this);
@@ -44,7 +47,7 @@ export default class SettingsScene extends Phaser.Scene {
 
     const titleY = compact ? 46 : 84;
     this.add
-      .text(GAME_WIDTH / 2, titleY, 'SETTINGS', {
+      .text(WORLD_WIDTH / 2, titleY, 'SETTINGS', {
         fontFamily: FONTS.display,
         fontSize: `${compact ? 34 : 36}px`,
         color: '#EAF7FF',
@@ -167,7 +170,7 @@ export default class SettingsScene extends Phaser.Scene {
     this.maxScroll = Math.max(0, maxScroll);
     this.scrollStep = rowH;
 
-    this.backButton = new NeonButton(this, GAME_WIDTH / 2, compact ? 668 : 640, 'BACK', {
+    this.backButton = new NeonButton(this, WORLD_WIDTH / 2, compact ? 668 : 640, 'BACK', {
       width: compact ? 280 : 220,
       height: compact ? L.button(56) : 46,
       fontSize: compact ? 20 : 18,
@@ -176,7 +179,7 @@ export default class SettingsScene extends Phaser.Scene {
     this.backButton.on('pointerover', () => this.nav.focusIndex(this.rows.length));
 
     this.toast = this.add
-      .text(GAME_WIDTH / 2, compact ? 604 : 596, '', {
+      .text(WORLD_WIDTH / 2, compact ? 604 : 596, '', {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? 12 : 11}px`,
         color: '#43FFB0',
@@ -188,7 +191,7 @@ export default class SettingsScene extends Phaser.Scene {
 
     if (!compact) {
       this.add
-        .text(GAME_WIDTH / 2, 694, 'SETTINGS SAVE AUTOMATICALLY', {
+        .text(WORLD_WIDTH / 2, 694, 'SETTINGS SAVE AUTOMATICALLY', {
           fontFamily: FONTS.mono,
           fontSize: '10px',
           color: '#526285',
@@ -213,23 +216,40 @@ export default class SettingsScene extends Phaser.Scene {
     this.dragState = null;
     this.suppressUntil = 0;
     this.downHandler = (pointer) => {
-      if (pointer.y < listTop || pointer.y > listTop + listHeight) return;
-      this.dragState = { startY: pointer.y, startScroll: this.scrollY };
+      const y = pointer.worldY;
+      if (y < listTop || y > listTop + listHeight) return;
+      this.dragState = {
+        pointerId: pointer.id,
+        startY: y,
+        startScroll: this.scrollY,
+      };
       this.dragging = false;
     };
     this.moveHandler = (pointer) => {
-      if (!this.dragState || !pointer.isDown || !this.maxScroll) return;
-      const dy = pointer.y - this.dragState.startY;
+      if (
+        !this.dragState ||
+        pointer.id !== this.dragState.pointerId ||
+        !pointer.isDown ||
+        !this.maxScroll
+      ) return;
+
+      const dy = pointer.worldY - this.dragState.startY;
       if (Math.abs(dy) < 8 && !this.dragging) return;
       this.dragging = true;
       this.scrollY = clamp(this.dragState.startScroll + dy, -this.maxScroll, 0);
       this.listContainer.y = this.scrollY;
     };
-    this.upHandler = () => {
-      if (this.dragging) this.suppressUntil = performance.now() + 220;
+    this.upHandler = (pointer) => {
+      if (this.dragState && pointer?.id !== this.dragState.pointerId) return;
+      if (this.dragging) this.suppressUntil = performance.now() + 260;
       this.dragging = false;
       this.dragState = null;
     };
+    this.blurHandler = () => {
+      this.dragging = false;
+      this.dragState = null;
+    };
+    window.addEventListener('blur', this.blurHandler);
     this.input.on('pointerdown', this.downHandler);
     this.input.on('pointermove', this.moveHandler);
     this.input.on('pointerup', this.upHandler);
@@ -249,6 +269,7 @@ export default class SettingsScene extends Phaser.Scene {
       this.input.off('pointermove', this.moveHandler);
       this.input.off('pointerup', this.upHandler);
       this.input.off('pointerupoutside', this.upHandler);
+      window.removeEventListener('blur', this.blurHandler);
       this.maskShape?.destroy();
     });
   }
@@ -449,19 +470,19 @@ export default class SettingsScene extends Phaser.Scene {
     const depth = 100;
     const panelW = compact ? 840 : 600;
     const panelH = compact ? 360 : 250;
-    const panelX = (GAME_WIDTH - panelW) / 2;
+    const panelX = (WORLD_WIDTH - panelW) / 2;
     const panelY = compact ? 180 : 236;
     const buttonW = compact ? 280 : 180;
     const buttonH = compact ? L.button(44) : 46;
 
     const dim = this.add
-      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x03060f, 0.78)
+      .rectangle(0, 0, WORLD_WIDTH, WORLD_HEIGHT, 0x03060f, 0.78)
       .setOrigin(0)
       .setDepth(depth)
       .setInteractive();
     const panel = createPanel(this, panelX, panelY, panelW, panelH, accent).setDepth(depth + 1);
     const heading = this.add
-      .text(GAME_WIDTH / 2, panelY + 52, title, {
+      .text(WORLD_WIDTH / 2, panelY + 52, title, {
         fontFamily: FONTS.display,
         fontSize: `${compact ? 30 : 26}px`,
         color: '#EAF7FF',
@@ -470,7 +491,7 @@ export default class SettingsScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(depth + 2);
     const body = this.add
-      .text(GAME_WIDTH / 2, panelY + (compact ? 116 : 108), message, {
+      .text(WORLD_WIDTH / 2, panelY + (compact ? 116 : 108), message, {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(12 * L.fontScale) : 11}px`,
         color: '#9FB3D9',
@@ -487,7 +508,7 @@ export default class SettingsScene extends Phaser.Scene {
 
     const buttonY = panelY + panelH - (compact ? 56 : 64);
     const offset = compact ? buttonW / 2 + 20 : 105;
-    const confirmButton = new NeonButton(this, GAME_WIDTH / 2 - offset, buttonY, confirmLabel, {
+    const confirmButton = new NeonButton(this, WORLD_WIDTH / 2 - offset, buttonY, confirmLabel, {
       width: buttonW,
       height: buttonH,
       fontSize: compact ? 19 : 18,
@@ -497,7 +518,7 @@ export default class SettingsScene extends Phaser.Scene {
         onConfirm();
       },
     }).setDepth(depth + 3);
-    const cancelButton = new NeonButton(this, GAME_WIDTH / 2 + offset, buttonY, 'CANCEL', {
+    const cancelButton = new NeonButton(this, WORLD_WIDTH / 2 + offset, buttonY, 'CANCEL', {
       width: buttonW,
       height: buttonH,
       fontSize: compact ? 19 : 18,

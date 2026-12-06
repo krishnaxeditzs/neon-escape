@@ -1,0 +1,12 @@
+NEON ESCAPE — CAMERA SPACE FILE REPAIR
+
+This restores the unchanged CameraSpace.js file from the original project ZIP you uploaded.
+
+1. Extract this ZIP into the project root:
+   C:\Users\Krishna\OneDrive\Documents\my code\Games\neon-escape
+2. Allow it to create/replace: src\utils\CameraSpace.js
+3. Confirm the file exists at exactly that path (including uppercase C and S).
+4. Refresh the existing Vite tab.
+
+Do not remove src\utils or change the SettingsScene import.
+Nothing is pushed to GitHub.

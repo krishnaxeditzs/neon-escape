@@ -12,6 +12,7 @@ export default class Platform {
     const { x, y, w, h } = def;
     const accent = options.accent ?? 0x39e8ff;
     const tileKey = options.tileKey || `plat-tile-${options.themeIndex || 1}`;
+    this.slippery = Boolean(def.slippery);
 
     this.visual = scene.add.tileSprite(x, y, w, h, tileKey).setOrigin(0, 0).setDepth(4);
     this.glow = scene.add
@@ -64,8 +65,9 @@ export class VanishingPlatform {
     this.period = this.onTime + this.offTime;
     this.active = true;
 
+    this.tileKey = options.vanishTileKey || options.tileKey || 'plat-vanish-tile';
     this.visual = scene.add
-      .tileSprite(def.x, def.y, def.w, def.h, 'plat-vanish-tile')
+      .tileSprite(def.x, def.y, def.w, def.h, this.tileKey)
       .setOrigin(0, 0)
       .setDepth(4);
     this.glow = scene.add

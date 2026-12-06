@@ -1,0 +1,28 @@
+{
+  "id": "./",
+  "name": "NEON ESCAPE — Run. Jump. Survive. Escape.",
+  "short_name": "NEON ESCAPE",
+  "description": "A futuristic neon 2D arcade platformer. Run, jump, survive and escape.",
+  "start_url": "./?source=installed-app",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen", "minimal-ui"],
+  "orientation": "landscape",
+  "background_color": "#080B18",
+  "theme_color": "#080B18",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "./app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

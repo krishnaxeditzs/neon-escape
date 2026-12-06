@@ -3,8 +3,15 @@
  * All tuning values live here so levels and gameplay stay data-driven.
  */
 
-export const GAME_WIDTH = 1280;
-export const GAME_HEIGHT = 720;
+// Native render target: the browser canvas is genuinely 1920x1080.
+export const GAME_WIDTH = 1920;
+export const GAME_HEIGHT = 1080;
+
+// Stable virtual world: existing levels and authored UI use 1280x720 units.
+// A 1.5x scene camera maps that world onto the full render target.
+export const WORLD_WIDTH = 1280;
+export const WORLD_HEIGHT = 720;
+export const RENDER_SCALE = GAME_WIDTH / WORLD_WIDTH;
 
 export const PALETTE = {
   bgDeep: 0x080b18,

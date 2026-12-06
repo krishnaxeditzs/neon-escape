@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite';
 
-// Relative base keeps the build working from any GitHub Pages sub-path.
+// GitHub Pages project-site URL: /neon-escape/
 export default defineConfig({
-  base: './',
+  base: '/neon-escape/',
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1800,

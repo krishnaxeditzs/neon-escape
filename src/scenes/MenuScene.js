@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT, FONTS, PALETTE } from '../config/gameConfig.js';
+import { applyRenderCamera } from '../utils/CameraSpace.js';
+import { WORLD_WIDTH, WORLD_HEIGHT, FONTS, PALETTE } from '../config/gameConfig.js';
 import NeonButton from '../ui/NeonButton.js';
 import { createMenuBackground } from '../ui/menuBackground.js';
 import { saveManager } from '../systems/SaveManager.js';
@@ -8,11 +9,13 @@ import { input } from '../systems/InputManager.js';
 import { bootOverlay } from '../systems/BootOverlay.js';
 import UINavigator from '../systems/UINavigator.js';
 import { PLAYABLE_LEVEL_COUNT } from '../levels/levelData.js';
+import { getLevelNumber, getWorldForLevel } from '../levels/worldData.js';
 import { getLayout, bindResponsiveResize } from '../ui/ResponsiveUI.js';
+import { bindFullscreenButton, toggleFullscreenFromGesture } from '../utils/Fullscreen.js';
 
 const CONTROL_HINTS = {
   keyboard: 'A / D  MOVE     SPACE  JUMP     SHIFT  DASH     ESC  PAUSE',
-  gamepad: 'STICK / D-PAD  MOVE     A  JUMP     X  DASH     START  PAUSE',
+  gamepad: 'STICK / D-PAD  MOVE     CONFIRM  JUMP     DASH  ACTION     START  PAUSE',
   touch: 'TOUCH CONTROLS ACTIVE     SWIPE-FREE BUTTONS BELOW',
 };
 
@@ -22,6 +25,7 @@ export default class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    applyRenderCamera(this);
     this.transitioning = false;
     this.cameras.main.fadeIn(380, 8, 11, 24);
     audio.playMusic('menu');
@@ -31,7 +35,7 @@ export default class MenuScene extends Phaser.Scene {
     const compact = L.compact;
 
     this.add
-      .text(GAME_WIDTH / 2, compact ? 40 : 74, '// SYSTEM ONLINE // CORE FAILURE DETECTED', {
+      .text(WORLD_WIDTH / 2, compact ? 40 : 74, '// SYSTEM ONLINE // CORE FAILURE DETECTED', {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(14 * L.fontScale) : 12}px`,
         color: '#43FFB0',
@@ -39,12 +43,12 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlpha(0.85);
 
-    const titleSize = compact ? 62 : 88;
+    const titleSize = compact ? 68 : 88;
     const titleY = compact ? 112 : 148;
 
     // Layered logo text for a clean chromatic neon feel.
     this.add
-      .text(GAME_WIDTH / 2 + 4, titleY + 6, 'NEON ESCAPE', {
+      .text(WORLD_WIDTH / 2 + 4, titleY + 6, 'NEON ESCAPE', {
         fontFamily: FONTS.display,
         fontSize: `${titleSize}px`,
         color: '#9D4DFF',
@@ -53,7 +57,7 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlpha(0.35);
     const title = this.add
-      .text(GAME_WIDTH / 2, titleY, 'NEON ESCAPE', {
+      .text(WORLD_WIDTH / 2, titleY, 'NEON ESCAPE', {
         fontFamily: FONTS.display,
         fontSize: `${titleSize}px`,
         color: '#EAF7FF',
@@ -72,10 +76,10 @@ export default class MenuScene extends Phaser.Scene {
     });
 
     this.add
-      .rectangle(GAME_WIDTH / 2, compact ? 156 : 208, compact ? 640 : 520, 2, PALETTE.cyan, 0.5)
+      .rectangle(WORLD_WIDTH / 2, compact ? 156 : 208, compact ? 640 : 520, 2, PALETTE.cyan, 0.5)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.add
-      .text(GAME_WIDTH / 2, compact ? 180 : 232, 'RUN.  JUMP.  SURVIVE.  ESCAPE.', {
+      .text(WORLD_WIDTH / 2, compact ? 180 : 232, 'RUN.  JUMP.  SURVIVE.  ESCAPE.', {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? 20 : 18}px`,
         color: '#39E8FF',
@@ -83,7 +87,7 @@ export default class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
     if (!compact) {
       this.add
-        .text(GAME_WIDTH / 2, 262, 'THE CORE HAS FALLEN. ONE SMALL UNIT REMAINS.', {
+        .text(WORLD_WIDTH / 2, 262, 'THE CORE HAS FALLEN. ONE SMALL UNIT REMAINS.', {
           fontFamily: FONTS.mono,
           fontSize: '11px',
           color: '#8EA3C9',
@@ -92,14 +96,19 @@ export default class MenuScene extends Phaser.Scene {
     }
 
     const startIndex = saveManager.nextPlayableIndex(PLAYABLE_LEVEL_COUNT);
-    const buttonW = compact ? 540 : 320;
-    const buttonH = compact ? L.button(56) : 56;
-    const buttonFont = compact ? 24 : 20;
-    const firstY = compact ? 236 : 330;
-    const pitch = compact ? buttonH + 18 : 70;
+    // Compact layouts need wider buttons and a predictable vertical rhythm.
+    // Size the hit target against the actual FIT scale, while keeping the four
+    // menu actions clear of the footer even on short landscape phone screens.
+    const buttonW = compact ? 760 : 320;
+    const buttonH = compact
+      ? Math.round(Math.max(76, Math.min(100, 64 / Math.max(L.fit, 0.01))))
+      : 56;
+    const buttonFont = compact ? Math.round(24 * L.fontScale) : 20;
+    const firstY = compact ? 230 : 330;
+    const pitch = compact ? buttonH + 12 : 70;
 
     const makeButton = (index, label, options) =>
-      new NeonButton(this, GAME_WIDTH / 2, firstY + index * pitch, label, {
+      new NeonButton(this, WORLD_WIDTH / 2, firstY + index * pitch, label, {
         width: buttonW,
         height: buttonH,
         fontSize: buttonFont,
@@ -109,7 +118,7 @@ export default class MenuScene extends Phaser.Scene {
     this.buttons = [
       makeButton(0, 'PLAY', {
         primary: true,
-        subLabel: `CONTINUE  //  LEVEL ${String(startIndex + 1).padStart(2, '0')}`,
+        subLabel: `CONTINUE  //  STAGE ${String(getLevelNumber(startIndex)).padStart(2, '0')}  ·  ${getWorldForLevel(startIndex).name}`,
         onClick: () => this.goTo('GameScene', { level: startIndex }),
       }),
       makeButton(1, 'LEVEL SELECT', {
@@ -135,17 +144,19 @@ export default class MenuScene extends Phaser.Scene {
     });
 
     const stars = saveManager.totalStars();
-    const starsY = compact ? 646 : 52;
+    // Keep the progress counter in the top-right on compact screens. Placing it
+    // beside Credits caused a visible overlap on short landscape viewports.
+    const starsY = compact ? 42 : 52;
     this.add
-      .text(compact ? GAME_WIDTH / 2 : GAME_WIDTH - 54, starsY, `TOTAL STARS  ${stars} / ${PLAYABLE_LEVEL_COUNT * 3}`, {
+      .text(WORLD_WIDTH - 48, starsY, `TOTAL STARS  ${stars} / ${PLAYABLE_LEVEL_COUNT * 3}`, {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(12 * L.fontScale) : 12}px`,
         color: '#9fb3d9',
       })
-      .setOrigin(compact ? 0.5 : 1, 0.5);
+      .setOrigin(1, 0.5);
     if (!compact) {
       this.add
-        .text(GAME_WIDTH - 54, 78, `★ ${saveManager.completedCount()} / 3 SECTORS CLEARED`, {
+        .text(WORLD_WIDTH - 54, 78, `★ ${saveManager.completedCount()} / ${PLAYABLE_LEVEL_COUNT} SECTORS CLEARED`, {
           fontFamily: FONTS.mono,
           fontSize: '10px',
           color: '#6f82a8',
@@ -153,29 +164,66 @@ export default class MenuScene extends Phaser.Scene {
         .setOrigin(1, 0.5);
     }
 
+    // Independent audio toggle: it stays out of the keyboard/gamepad menu
+    // focus order but remains a full-size touch target on mobile.
+    this.musicMuteButton = new NeonButton(
+      this,
+      compact ? 115 : 126,
+      compact ? 42 : 52,
+      '',
+      {
+        width: compact ? 150 : 164,
+        height: compact ? 58 : 46,
+        fontSize: compact ? 14 : 13,
+        accent: PALETTE.green,
+        onClick: () => {
+          const muted = audio.toggleMusicMuted();
+          saveManager.updateSettings({ musicMuted: muted });
+          this.refreshMusicMuteButton();
+        },
+      }
+    );
+    this.refreshMusicMuteButton();
+
+    // Fullscreen must be requested from a real gesture, so it lives on its own
+    // button instead of being forced on load. Phaser's Scale Manager handles
+    // the browser differences; the label follows the scale events.
+    this.fullscreenButton = new NeonButton(this, compact ? 272 : 296, compact ? 42 : 52, '', {
+      width: compact ? 150 : 164,
+      height: compact ? 58 : 46,
+      fontSize: compact ? 13 : 12,
+      accent: PALETTE.purple,
+      onClick: () => {
+        if (!toggleFullscreenFromGesture(this)) {
+          this.fullscreenButton?.setLabel('NOT AVAILABLE');
+        }
+      },
+    });
+    bindFullscreenButton(this, this.fullscreenButton);
+
     this.controlHint = this.add
-      .text(GAME_WIDTH / 2, compact ? 676 : 628, '', {
+      .text(WORLD_WIDTH / 2, compact ? 654 : 628, '', {
         fontFamily: FONTS.mono,
-        fontSize: `${compact ? Math.round(12 * L.fontScale) : 12}px`,
-        color: '#7d90b6',
+        fontSize: `${compact ? Math.round(13 * L.fontScale) : 12}px`,
+        color: '#9aadd0',
         align: 'center',
-        wordWrap: { width: GAME_WIDTH - 80 },
+        wordWrap: { width: WORLD_WIDTH - 80 },
       })
       .setOrigin(0.5);
     this.add
-      .text(GAME_WIDTH / 2, compact ? 702 : 660, 'KEYBOARD  ·  GAMEPAD  ·  TOUCH', {
+      .text(WORLD_WIDTH / 2, compact ? 684 : 660, 'KEYBOARD  ·  GAMEPAD  ·  TOUCH', {
         fontFamily: FONTS.mono,
-        fontSize: `${compact ? Math.round(11 * L.fontScale) : 11}px`,
-        color: '#4f6086',
+        fontSize: `${compact ? Math.round(12 * L.fontScale) : 11}px`,
+        color: '#7386ad',
       })
       .setOrigin(0.5);
 
     // Frame details.
-    this.add.rectangle(GAME_WIDTH / 2, 18, GAME_WIDTH - 48, 1, PALETTE.cyan, 0.2);
-    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT - 18, GAME_WIDTH - 48, 1, PALETTE.magenta, 0.2);
+    this.add.rectangle(WORLD_WIDTH / 2, 18, WORLD_WIDTH - 48, 1, PALETTE.cyan, 0.2);
+    this.add.rectangle(WORLD_WIDTH / 2, WORLD_HEIGHT - 18, WORLD_WIDTH - 48, 1, PALETTE.magenta, 0.2);
     if (!compact) {
       this.add
-        .text(40, GAME_HEIGHT - 42, 'NEON ESCAPE  //  FIRST DRAFT v1.0', {
+        .text(40, WORLD_HEIGHT - 42, 'NEON ESCAPE  //  FIRST DRAFT v1.0', {
           fontFamily: FONTS.mono,
           fontSize: '10px',
           color: '#44526f',
@@ -196,6 +244,13 @@ export default class MenuScene extends Phaser.Scene {
 
     // The menu is the first playable scene: release the HTML loader now.
     bootOverlay.ready();
+  }
+
+  refreshMusicMuteButton() {
+    if (!this.musicMuteButton) return;
+    const muted = audio.isMusicMuted;
+    this.musicMuteButton.setLabel(muted ? '♫ MUSIC OFF' : '♫ MUSIC ON');
+    this.musicMuteButton.setAccent(muted ? PALETTE.magenta : PALETTE.green);
   }
 
   updateControlHint() {

@@ -7,9 +7,11 @@ import Phaser from 'phaser';
  * the scene also carries the player vertically.
  */
 export default class MovingPlatform {
-  constructor(scene, def) {
+  constructor(scene, def, options = {}) {
     this.scene = scene;
     this.def = def;
+    this.tileKey = options.tileKey || 'plat-mov-tile';
+    this.accent = options.accent ?? 0x9d4dff;
     this.duration = def.duration ?? 2400;
     this.startX = def.x;
     this.startY = def.y;
@@ -24,11 +26,11 @@ export default class MovingPlatform {
     this.height = def.h;
 
     this.visual = scene.add
-      .tileSprite(def.x, def.y, def.w, def.h, 'plat-mov-tile')
+      .tileSprite(def.x, def.y, def.w, def.h, this.tileKey)
       .setOrigin(0, 0)
       .setDepth(6);
     this.glow = scene.add
-      .rectangle(def.x, def.y + 2, def.w, 10, 0x9d4dff, 0.35)
+      .rectangle(def.x, def.y + 2, def.w, 10, this.accent, 0.35)
       .setOrigin(0, 0.5)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(5);

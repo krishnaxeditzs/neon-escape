@@ -3,6 +3,8 @@
  * Corrupt or missing data always falls back to safe defaults.
  */
 
+import { CAMPAIGN_ORDER } from '../levels/worldData.js';
+
 const STORAGE_KEY = 'neon-escape-save';
 const SAVE_VERSION = 1;
 
@@ -15,6 +17,7 @@ export function defaultSave() {
     settings: {
       master: 0.8,
       music: 0.55,
+      musicMuted: false,
       sfx: 0.8,
       effects: true,
       shake: true,
@@ -64,7 +67,7 @@ class SaveManager {
         levels[key] = {
           completed: Boolean(rec.completed),
           stars: clamp(rec.stars, 0, 3, 0),
-          bestTime: Number.isFinite(rec.bestTime) ? Math.max(0, rec.bestTime) : null,
+          bestTime: Number.isFinite(rec.bestTime) && rec.bestTime >= 0 ? rec.bestTime : null,
           orbs: clamp(rec.orbs, 0, 3, 0),
         };
       }
@@ -73,6 +76,7 @@ class SaveManager {
     const settings = {
       master: clamp(parsed.settings?.master, 0, 1, base.settings.master),
       music: clamp(parsed.settings?.music, 0, 1, base.settings.music),
+      musicMuted: Boolean(parsed.settings?.musicMuted),
       sfx: clamp(parsed.settings?.sfx, 0, 1, base.settings.sfx),
       effects: parsed.settings?.effects !== false,
       shake: parsed.settings?.shake !== false,
@@ -123,8 +127,19 @@ class SaveManager {
       : { completed: false, stars: 0, bestTime: null, orbs: 0 };
   }
 
+  /**
+   * A stage unlocks by campaign order (sector by sector). The stored counter is
+   * still honoured so older saves keep whatever they had already opened.
+   */
   isUnlocked(index) {
-    return index < this.data.unlocked;
+    if (index < this.data.unlocked) return true;
+    const position = CAMPAIGN_ORDER.indexOf(index);
+    if (position === -1) return false;
+    if (position === 0) return true;
+    for (let i = 0; i < position; i += 1) {
+      if (!this.getLevelRecord(CAMPAIGN_ORDER[i]).completed) return false;
+    }
+    return true;
   }
 
   /** 0-based index. Returns the updated record plus whether a new best was set. */
@@ -180,10 +195,11 @@ class SaveManager {
 
   /** Next level the player should continue with: first unlocked, incomplete level. */
   nextPlayableIndex(maxPlayable) {
-    for (let i = 0; i < maxPlayable; i += 1) {
-      if (this.isUnlocked(i) && !this.getLevelRecord(i).completed) return i;
+    for (const index of CAMPAIGN_ORDER) {
+      if (index >= maxPlayable) continue;
+      if (this.isUnlocked(index) && !this.getLevelRecord(index).completed) return index;
     }
-    return Math.max(0, Math.min(maxPlayable - 1, this.data.unlocked - 1));
+    return CAMPAIGN_ORDER.find((index) => index < maxPlayable) ?? 0;
   }
 }
 

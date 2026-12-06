@@ -6,7 +6,8 @@
  */
 
 import Phaser from 'phaser';
-import { PALETTE, GAME_WIDTH, GAME_HEIGHT } from '../config/gameConfig.js';
+import { PALETTE, WORLD_WIDTH, WORLD_HEIGHT } from '../config/gameConfig.js';
+import { SECTORS } from '../levels/sectorThemes.js';
 
 const WORLD_ACCENTS = [0x43ffb0, 0x39e8ff, 0x367bff, 0x9d4dff, 0xff3dae];
 
@@ -185,32 +186,32 @@ function createAnimations(scene) {
 // ------------------------------------------------------------ environment ---
 function createBackdrops(scene) {
   // Sky gradient with a neon horizon glow.
-  tex(scene, 'bg-sky', GAME_WIDTH, GAME_HEIGHT, (g) => {
+  tex(scene, 'bg-sky', WORLD_WIDTH, WORLD_HEIGHT, (g) => {
     const top = { r: 8, g: 11, b: 24 };
     const bottom = { r: 18, g: 24, b: 52 };
-    for (let y = 0; y < GAME_HEIGHT; y += 4) {
-      const t = y / GAME_HEIGHT;
+    for (let y = 0; y < WORLD_HEIGHT; y += 4) {
+      const t = y / WORLD_HEIGHT;
       const r = Math.round(top.r + (bottom.r - top.r) * t);
       const gr = Math.round(top.g + (bottom.g - top.g) * t);
       const b = Math.round(top.b + (bottom.b - top.b) * t);
       g.fillStyle((r << 16) | (gr << 8) | b, 1);
-      g.fillRect(0, y, GAME_WIDTH, 4);
+      g.fillRect(0, y, WORLD_WIDTH, 4);
     }
     g.fillStyle(0x39e8ff, 0.1);
-    g.fillEllipse(GAME_WIDTH * 0.5, 560, 900, 240);
+    g.fillEllipse(WORLD_WIDTH * 0.5, 560, 900, 240);
     g.fillStyle(0x9d4dff, 0.08);
-    g.fillEllipse(GAME_WIDTH * 0.2, 500, 700, 200);
+    g.fillEllipse(WORLD_WIDTH * 0.2, 500, 700, 200);
     g.fillStyle(0xff3dae, 0.05);
-    g.fillEllipse(GAME_WIDTH * 0.82, 520, 600, 180);
+    g.fillEllipse(WORLD_WIDTH * 0.82, 520, 600, 180);
   });
 
   // Far skyline.
-  tex(scene, 'bg-far', GAME_WIDTH, 420, (g) => {
+  tex(scene, 'bg-far', WORLD_WIDTH, 420, (g) => {
     const rand = seeded(1337);
     g.fillStyle(0x0b1024, 1);
-    g.fillRect(0, 0, GAME_WIDTH, 420);
+    g.fillRect(0, 0, WORLD_WIDTH, 420);
     let x = 0;
-    while (x < GAME_WIDTH) {
+    while (x < WORLD_WIDTH) {
       const w = 42 + rand() * 70;
       const h = 90 + rand() * 220;
       const y = 420 - h;
@@ -233,11 +234,11 @@ function createBackdrops(scene) {
   });
 
   // Midground towers with neon signage.
-  tex(scene, 'bg-mid', GAME_WIDTH, 460, (g) => {
+  tex(scene, 'bg-mid', WORLD_WIDTH, 460, (g) => {
     const rand = seeded(90210);
     g.fillStyle(0x101834, 1);
     let x = -20;
-    while (x < GAME_WIDTH) {
+    while (x < WORLD_WIDTH) {
       const w = 70 + rand() * 90;
       const h = 140 + rand() * 280;
       const y = 460 - h;
@@ -276,10 +277,10 @@ function createBackdrops(scene) {
   });
 
   // Foreground fog band.
-  tex(scene, 'bg-near', GAME_WIDTH, 160, (g) => {
+  tex(scene, 'bg-near', WORLD_WIDTH, 160, (g) => {
     for (let i = 0; i < 16; i += 1) {
       const rand = seeded(400 + i);
-      const x = rand() * GAME_WIDTH;
+      const x = rand() * WORLD_WIDTH;
       const y = 40 + rand() * 100;
       g.fillStyle(i % 2 ? 0x39e8ff : 0x9d4dff, 0.03 + rand() * 0.03);
       g.fillEllipse(x, y, 240 + rand() * 320, 34 + rand() * 40);
@@ -650,6 +651,550 @@ function createPowerupTextures(scene) {
   });
 }
 
+// ------------------------------------------------------- sector themes ---
+const mixColor = (a, b, t) => {
+  const ar = (a >> 16) & 255;
+  const ag = (a >> 8) & 255;
+  const ab = a & 255;
+  const br = (b >> 16) & 255;
+  const bg = (b >> 8) & 255;
+  const bb = b & 255;
+  const r = Math.round(ar + (br - ar) * t);
+  const g = Math.round(ag + (bg - ag) * t);
+  const bl = Math.round(ab + (bb - ab) * t);
+  return (r << 16) | (g << 8) | bl;
+};
+
+/** Sector sky: gradient plus a distinct celestial motif per environment. */
+function drawSectorSky(g, sector) {
+  const p = sector.palette;
+  const W = WORLD_WIDTH;
+  const H = WORLD_HEIGHT;
+
+  for (let y = 0; y < H; y += 4) {
+    g.fillStyle(mixColor(p.skyTop, p.skyBottom, y / H), 1);
+    g.fillRect(0, y, W, 4);
+  }
+
+  if (sector.key === 'valley') {
+    g.fillStyle(0xd8fff2, 0.05);
+    g.fillCircle(W * 0.7, 180, 190);
+    g.fillStyle(0xb8ffe6, 0.13);
+    g.fillCircle(W * 0.7, 180, 92);
+    for (let i = 0; i < 6; i += 1) {
+      g.fillStyle(i % 2 ? p.accent : p.accent2, 0.03);
+      g.fillEllipse(160 + i * 214, 240 + i * 26, 520, 108);
+    }
+    g.fillStyle(p.accent, 0.06);
+    g.fillEllipse(W * 0.45, H - 30, 1500, 260);
+  } else if (sector.key === 'factory') {
+    g.fillStyle(p.accent2, 0.12);
+    g.fillEllipse(W * 0.62, H - 60, 1300, 320);
+    g.fillStyle(p.accent2, 0.06);
+    g.fillRect(0, H - 250, W, 250);
+    for (let i = 0; i < 7; i += 1) {
+      g.fillStyle(p.accent, 0.05);
+      g.fillEllipse(80 + i * 190, 120 + (i % 3) * 46, 320, 90);
+    }
+  } else if (sector.key === 'frozen') {
+    for (let i = 0; i < 90; i += 1) {
+      const rand = seeded(700 + i);
+      g.fillStyle(0xffffff, 0.16 + rand() * 0.5);
+      g.fillCircle(rand() * W, rand() * H * 0.55, 0.8 + rand() * 1.5);
+    }
+    for (let i = 0; i < 5; i += 1) {
+      g.fillStyle(i % 2 ? p.accent2 : p.accent, 0.05);
+      g.fillEllipse(220 + i * 230, 200 + (i % 3) * 40, 600, 130);
+    }
+  } else if (sector.key === 'shadow') {
+    g.fillStyle(0x2a0f4d, 0.5);
+    g.fillCircle(W * 0.26, 190, 150);
+    g.fillStyle(p.accent2, 0.16);
+    g.fillCircle(W * 0.26, 190, 108);
+    g.fillStyle(0x0a0518, 0.9);
+    g.fillCircle(W * 0.29, 176, 96);
+    for (let i = 0; i < 8; i += 1) {
+      g.fillStyle(i % 2 ? p.accent : p.accent2, 0.035);
+      g.fillEllipse(120 + i * 165, 300 + (i % 4) * 46, 420, 120);
+    }
+  } else {
+    g.fillStyle(p.accent, 0.14);
+    g.fillCircle(W * 0.5, 260, 260);
+    g.fillStyle(p.accent2, 0.1);
+    g.fillCircle(W * 0.5, 260, 150);
+    g.fillStyle(0xfff2f8, 0.08);
+    g.fillCircle(W * 0.5, 260, 70);
+    for (let i = 0; i < 6; i += 1) {
+      g.fillStyle(p.accent, 0.05);
+      g.fillEllipse(180 + i * 200, 420 + (i % 3) * 60, 480, 140);
+    }
+  }
+}
+
+/** Distant silhouette layer, 420px tall. */
+function drawSectorFar(g, sector) {
+  const p = sector.palette;
+  const rand = seeded(sector.id * 811 + 7);
+  const W = WORLD_WIDTH;
+  const H = 420;
+  g.fillStyle(p.far, 1);
+  g.fillRect(0, 0, W, H);
+
+  if (sector.key === 'valley') {
+    for (let i = 0; i < 9; i += 1) {
+      g.fillStyle(mixColor(p.far, p.accent, 0.06), 1);
+      g.fillEllipse(rand() * W, H - 30 - rand() * 40, 320 + rand() * 320, 150 + rand() * 120);
+    }
+    for (let i = 0; i < 26; i += 1) {
+      const x = rand() * W;
+      const h = 90 + rand() * 180;
+      g.fillStyle(0x061c17, 1);
+      g.fillRect(x, H - h, 8, h);
+      g.fillStyle(p.accent, 0.07);
+      g.fillEllipse(x + 4, H - h, 90 + rand() * 70, 60 + rand() * 40);
+    }
+  } else if (sector.key === 'factory') {
+    let x = 0;
+    while (x < W) {
+      const w = 70 + rand() * 90;
+      const h = 100 + rand() * 240;
+      g.fillStyle(0x0d1729, 1);
+      g.fillRect(x, H - h, w, h);
+      g.fillStyle(p.accent2, 0.1);
+      g.fillRect(x + 4, H - h, w - 8, 3);
+      if (rand() > 0.4) g.fillRect(x + w * 0.55, H - h - 34, 10, 34);
+      for (let wy = H - h + 16; wy < H - 20; wy += 26) {
+        if (rand() > 0.55) {
+          g.fillStyle(rand() > 0.5 ? p.accent : p.accent2, 0.18);
+          g.fillRect(x + 10, wy, 8, 6);
+        }
+      }
+      x += w + 8 + rand() * 16;
+    }
+  } else if (sector.key === 'frozen') {
+    for (let i = 0; i < 11; i += 1) {
+      const x = i * 128 - 40;
+      const peak = 150 + rand() * 240;
+      g.fillStyle(mixColor(p.far, 0xffffff, 0.05 + rand() * 0.05), 1);
+      g.fillTriangle(x, H, x + 90 + rand() * 60, H - peak, x + 210, H);
+      g.fillStyle(0xffffff, 0.1);
+      g.fillTriangle(x + 80, H - peak + 30, x + 120, H - peak, x + 150, H - peak + 40);
+    }
+  } else if (sector.key === 'shadow') {
+    for (let i = 0; i < 18; i += 1) {
+      const x = rand() * W;
+      const y = 60 + rand() * 240;
+      const w = 40 + rand() * 110;
+      const h = 16 + rand() * 34;
+      g.fillStyle(mixColor(p.far, p.accent, 0.06 + rand() * 0.08), 1);
+      g.fillRect(x, y, w, h);
+      g.lineStyle(1, p.accent, 0.14);
+      g.strokeRect(x, y, w, h);
+    }
+  } else {
+    g.fillStyle(p.accent, 0.06);
+    g.fillCircle(W * 0.5, H, 300);
+    for (let i = 0; i < 12; i += 1) {
+      const x = 40 + i * 104;
+      const h = 120 + rand() * 220;
+      g.fillStyle(0x1c0714, 1);
+      g.fillRect(x, H - h, 46, h);
+      g.fillStyle(p.accent, 0.1);
+      g.fillRect(x + 6, H - h + 8, 4, h - 20);
+      g.fillStyle(p.accent2, 0.08);
+      g.fillRect(x + 34, H - h + 8, 4, h - 20);
+    }
+  }
+}
+
+/** Midground structure layer, 460px tall. */
+function drawSectorMid(g, sector) {
+  const p = sector.palette;
+  const rand = seeded(sector.id * 4421 + 3);
+  const W = WORLD_WIDTH;
+  const H = 460;
+
+  if (sector.key === 'valley') {
+    for (let i = 0; i < 7; i += 1) {
+      const x = 60 + i * 190 + rand() * 60;
+      const h = 200 + rand() * 200;
+      g.fillStyle(0x08231d, 1);
+      g.fillRect(x, H - h, 26 + rand() * 18, h);
+      g.fillStyle(mixColor(p.mid, p.accent, 0.16), 1);
+      g.fillEllipse(x + 20, H - h, 190 + rand() * 110, 120 + rand() * 60);
+      g.fillStyle(p.accent, 0.1);
+      g.fillEllipse(x + 20, H - h - 10, 120, 70);
+    }
+    for (let i = 0; i < 5; i += 1) {
+      const x = 140 + i * 250 + rand() * 50;
+      g.fillStyle(0x0a2a24, 1);
+      g.fillRect(x, H - 170, 54, 170);
+      g.fillStyle(p.accent2, 0.12);
+      g.fillRect(x + 8, H - 160, 6, 120);
+      g.fillRect(x + 38, H - 160, 6, 120);
+    }
+  } else if (sector.key === 'factory') {
+    let x = -20;
+    while (x < W) {
+      const w = 96 + rand() * 80;
+      const h = 170 + rand() * 250;
+      g.fillStyle(0x111f36, 1);
+      g.fillRect(x, H - h, w, h);
+      g.fillStyle(0x0b1727, 1);
+      g.fillRect(x, H - h, w, 8);
+      g.lineStyle(1, 0x2b4763, 0.8);
+      g.strokeRect(x, H - h, w, h);
+      for (let b = 0; b < 3; b += 1) {
+        g.fillStyle(b % 2 ? p.accent2 : p.accent, 0.35);
+        g.fillRect(x + 10, H - h + 34 + b * 46, w - 20, 4);
+      }
+      g.fillStyle(0x1b2f4a, 1);
+      g.fillRect(x + w - 26, H - h - 40, 14, 40);
+      x += w + 12 + rand() * 18;
+    }
+  } else if (sector.key === 'frozen') {
+    for (let i = 0; i < 9; i += 1) {
+      const x = i * 150 - 30;
+      const h = 180 + rand() * 230;
+      g.fillStyle(mixColor(p.mid, 0xffffff, 0.05), 1);
+      g.fillTriangle(x, H, x + 70, H - h, x + 150, H);
+      g.fillStyle(0xdff3ff, 0.14);
+      g.fillTriangle(x + 58, H - h + 40, x + 70, H - h, x + 92, H - h + 56);
+      g.lineStyle(1, 0xbfe6ff, 0.16);
+      g.lineBetween(x + 30, H, x + 70, H - h);
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const x = 180 + i * 320;
+      g.fillStyle(0x0c1b3a, 1);
+      g.fillRect(x, H - 120, 180, 120);
+      g.fillStyle(p.accent2, 0.18);
+      g.fillRect(x + 14, H - 104, 152, 8);
+      g.fillStyle(p.accent, 0.12);
+      g.fillRect(x + 24, H - 80, 36, 46);
+    }
+  } else if (sector.key === 'shadow') {
+    for (let i = 0; i < 8; i += 1) {
+      const x = 40 + i * 170 + rand() * 40;
+      const h = 200 + rand() * 200;
+      const y = H - h - rand() * 60;
+      g.fillStyle(0x180b32, 1);
+      g.fillRect(x, y, 60 + rand() * 40, h);
+      g.lineStyle(1.5, p.accent, 0.24);
+      g.strokeRect(x, y, 60, h);
+      g.fillStyle(p.accent2, 0.16);
+      g.fillRect(x + 12, y + 20, 6, 40);
+      if (i % 2 === 0) {
+        g.lineStyle(3, p.accent, 0.14);
+        g.strokeCircle(x + 30, y - 34, 30);
+      }
+    }
+  } else {
+    for (let i = 0; i < 7; i += 1) {
+      const x = 30 + i * 190;
+      g.fillStyle(0x1e0714, 1);
+      g.fillRect(x, 20, 84, H - 20);
+      g.lineStyle(2, p.accent, 0.22);
+      g.strokeRect(x, 20, 84, H - 20);
+      g.fillStyle(p.accent2, 0.14);
+      g.fillRect(x + 12, 40, 8, H - 80);
+      g.fillStyle(p.accent, 0.18);
+      g.fillRect(x + 62, 40, 6, H - 90);
+      g.lineStyle(1, p.accent, 0.16);
+      g.strokeCircle(x + 42, 150 + (i % 3) * 70, 52);
+    }
+  }
+}
+
+/** Foreground atmosphere band, 160px tall. */
+function drawSectorNear(g, sector) {
+  const p = sector.palette;
+  const rand = seeded(sector.id * 91 + 17);
+  const W = WORLD_WIDTH;
+  for (let i = 0; i < 14; i += 1) {
+    g.fillStyle(i % 2 ? p.accent : p.accent2, 0.035 + rand() * 0.03);
+    g.fillEllipse(rand() * W, 40 + rand() * 100, 240 + rand() * 320, 34 + rand() * 40);
+  }
+  if (sector.key === 'valley') {
+    for (let i = 0; i < 22; i += 1) {
+      g.fillStyle(p.accent, 0.06 + rand() * 0.05);
+      g.fillRect(rand() * W, 0, 2, 160);
+    }
+  } else if (sector.key === 'factory') {
+    g.fillStyle(0x0c1526, 0.65);
+    g.fillRect(0, 118, W, 42);
+    g.fillStyle(p.accent2, 0.2);
+    for (let i = 0; i < 12; i += 1) g.fillRect(i * 110 + 20, 130, 56, 4);
+  } else if (sector.key === 'frozen') {
+    for (let i = 0; i < 9; i += 1) {
+      g.fillStyle(0xffffff, 0.08 + rand() * 0.06);
+      g.fillEllipse(rand() * W, 120 + rand() * 30, 300 + rand() * 260, 60);
+    }
+  } else if (sector.key === 'shadow') {
+    for (let i = 0; i < 10; i += 1) {
+      g.fillStyle(p.accent2, 0.05 + rand() * 0.05);
+      g.fillEllipse(rand() * W, 90 + rand() * 60, 220 + rand() * 240, 50);
+    }
+  } else {
+    for (let i = 0; i < 11; i += 1) {
+      g.fillStyle(i % 2 ? p.accent : p.accent2, 0.06 + rand() * 0.04);
+      g.fillEllipse(rand() * W, 60 + rand() * 90, 260 + rand() * 300, 46);
+    }
+  }
+}
+
+/** Sector floor tile: shape language differs, not just the hue. */
+function drawSectorPlatform(g, sector, variant) {
+  const p = sector.palette;
+  const base = variant === 'vanish' ? 0x150d22 : 0x0d1326;
+  g.fillStyle(base, 1);
+  g.fillRect(0, 0, 32, 32);
+
+  if (sector.key === 'valley') {
+    g.fillStyle(0x0a1d17, 1);
+    g.fillRect(2, 7, 28, 23);
+    g.fillStyle(p.accent, 0.85);
+    g.fillRect(0, 0, 32, 3);
+    g.fillStyle(0x9dffd0, 0.45);
+    g.fillRect(0, 0, 32, 1);
+    for (let i = 0; i < 4; i += 1) {
+      g.fillStyle(p.accent, 0.18);
+      g.fillEllipse(5 + i * 8, 9, 9, 6);
+    }
+    g.lineStyle(1, p.accent, 0.2);
+    g.lineBetween(6, 14, 9, 24);
+    g.lineBetween(24, 16, 21, 27);
+  } else if (sector.key === 'factory') {
+    g.fillStyle(0x16233a, 1);
+    g.fillRect(1, 4, 30, 26);
+    g.fillStyle(p.accent, 0.9);
+    g.fillRect(0, 0, 32, 3);
+    g.fillStyle(p.accent2, 0.55);
+    g.fillRect(0, 28, 32, 3);
+    for (let i = 0; i < 3; i += 1) {
+      g.fillStyle(0x8fb6d8, 0.35);
+      g.fillCircle(6 + i * 10, 10, 1.4);
+    }
+    g.lineStyle(1, 0x2f4a68, 0.9);
+    g.strokeRect(4, 14, 24, 10);
+  } else if (sector.key === 'frozen') {
+    g.fillStyle(0x1a2c52, 1);
+    g.fillRect(2, 6, 28, 24);
+    g.fillStyle(0xdff3ff, 0.9);
+    g.fillRect(0, 0, 32, 3);
+    g.fillStyle(p.accent, 0.5);
+    g.fillRect(0, 3, 32, 2);
+    g.lineStyle(1, 0xbfe6ff, 0.3);
+    g.lineBetween(7, 8, 13, 26);
+    g.lineBetween(19, 8, 25, 27);
+    g.fillStyle(0xffffff, 0.16);
+    g.fillTriangle(4, 6, 12, 6, 8, 18);
+  } else if (sector.key === 'shadow') {
+    g.fillStyle(0x1c0f36, 1);
+    g.fillRect(2, 6, 28, 24);
+    g.fillStyle(p.accent, 0.8);
+    g.fillRect(0, 0, 32, 2);
+    g.lineStyle(1, p.accent2, 0.5);
+    g.lineBetween(8, 6, 8, 30);
+    g.lineBetween(24, 6, 24, 30);
+    g.fillStyle(p.accent2, 0.3);
+    g.fillRect(14, 12, 4, 4);
+    g.fillStyle(p.accent, 0.22);
+    g.fillRect(5, 18, 22, 2);
+  } else {
+    g.fillStyle(0x1d0a16, 1);
+    g.fillRect(2, 4, 28, 26);
+    g.fillStyle(p.accent, 0.95);
+    g.fillRect(0, 0, 32, 3);
+    g.fillStyle(p.accent2, 0.7);
+    g.fillRect(0, 3, 32, 1);
+    g.lineStyle(2, p.accent2, 0.28);
+    g.strokeCircle(16, 18, 7);
+    g.fillStyle(p.accent, 0.4);
+    g.fillRect(14, 4, 3, 9);
+    g.fillRect(14, 25, 3, 4);
+  }
+
+  if (variant === 'vanish') {
+    g.fillStyle(0xff3dae, 0.22);
+    g.fillRect(0, 0, 32, 32);
+    g.lineStyle(1, 0xff3dae, 0.5);
+    g.strokeRect(1, 1, 30, 30);
+  }
+}
+
+/** Sector spike: thorns, saw teeth, ice shards, void shards, energy prongs. */
+function drawSectorSpike(g, sector) {
+  const p = sector.palette;
+  if (sector.key === 'valley') {
+    for (let i = 0; i < 4; i += 1) {
+      g.fillStyle(0x1d5c46, 1);
+      g.fillTriangle(i * 8, 28, i * 8 + 5, 2, i * 8 + 10, 28);
+      g.fillStyle(p.accent, 0.6);
+      g.fillTriangle(i * 8 + 4, 28, i * 8 + 5, 6, i * 8 + 7, 28);
+    }
+  } else if (sector.key === 'factory') {
+    g.fillStyle(0x33404f, 1);
+    g.fillRect(0, 22, 32, 6);
+    for (let i = 0; i < 5; i += 1) {
+      g.fillStyle(0x9fb3c8, 1);
+      g.fillTriangle(i * 7, 24, i * 7 + 4, 4, i * 7 + 8, 24);
+    }
+    g.fillStyle(p.accent2, 0.5);
+    g.fillRect(0, 20, 32, 2);
+  } else if (sector.key === 'frozen') {
+    for (let i = 0; i < 4; i += 1) {
+      g.fillStyle(0xcfeaff, 0.95);
+      g.fillTriangle(i * 8, 28, i * 8 + 5, 1, i * 8 + 11, 28);
+      g.fillStyle(0x6ab4e0, 0.5);
+      g.fillTriangle(i * 8 + 4, 28, i * 8 + 5, 8, i * 8 + 8, 28);
+    }
+  } else if (sector.key === 'shadow') {
+    for (let i = 0; i < 4; i += 1) {
+      g.fillStyle(0x2a1350, 1);
+      g.fillTriangle(i * 8, 28, i * 8 + 5, 3, i * 8 + 10, 28);
+      g.fillStyle(p.accent2, 0.55);
+      g.fillTriangle(i * 8 + 4, 28, i * 8 + 5, 7, i * 8 + 7, 28);
+    }
+  } else {
+    for (let i = 0; i < 4; i += 1) {
+      g.fillStyle(0x3a1024, 1);
+      g.fillTriangle(i * 8, 28, i * 8 + 5, 2, i * 8 + 10, 28);
+      g.fillStyle(p.accent, 0.7);
+      g.fillRect(i * 8 + 4, 8, 2, 16);
+    }
+  }
+}
+
+/** One silhouette decoration per sector, reused at several scales. */
+function drawSectorDecor(g, sector) {
+  const p = sector.palette;
+  if (sector.key === 'valley') {
+    g.fillStyle(0x08241d, 1);
+    g.fillRect(28, 40, 8, 140);
+    g.fillStyle(p.accent, 0.18);
+    g.fillEllipse(32, 46, 56, 44);
+    g.fillEllipse(18, 74, 40, 32);
+    g.fillEllipse(48, 86, 38, 30);
+    g.fillStyle(p.accent2, 0.28);
+    g.fillCircle(32, 40, 3);
+    g.fillCircle(20, 68, 2);
+  } else if (sector.key === 'factory') {
+    g.fillStyle(0x0e1a2b, 1);
+    g.fillRect(14, 30, 36, 150);
+    g.fillStyle(0x17273c, 1);
+    g.fillRect(20, 14, 10, 20);
+    g.fillStyle(p.accent2, 0.25);
+    g.fillRect(14, 60, 36, 4);
+    g.fillRect(14, 120, 36, 4);
+    g.fillStyle(p.accent, 0.3);
+    g.fillCircle(32, 92, 8);
+    g.lineStyle(2, 0x2b4763, 0.9);
+    g.strokeRect(14, 30, 36, 150);
+  } else if (sector.key === 'frozen') {
+    g.fillStyle(0x1a2c52, 1);
+    g.fillTriangle(32, 6, 12, 180, 52, 180);
+    g.fillStyle(0xdff3ff, 0.22);
+    g.fillTriangle(32, 12, 26, 170, 34, 170);
+    g.lineStyle(1, 0xbfe6ff, 0.3);
+    g.lineBetween(24, 90, 44, 120);
+  } else if (sector.key === 'shadow') {
+    g.fillStyle(0x180b32, 1);
+    g.fillRect(20, 20, 24, 160);
+    g.lineStyle(2, p.accent, 0.4);
+    g.strokeRect(20, 20, 24, 160);
+    g.fillStyle(p.accent2, 0.3);
+    g.fillRect(26, 44, 12, 6);
+    g.fillRect(26, 86, 12, 6);
+    g.fillRect(26, 128, 12, 6);
+  } else {
+    g.fillStyle(0x1e0714, 1);
+    g.fillRect(18, 24, 28, 156);
+    g.lineStyle(2, p.accent, 0.45);
+    g.strokeRect(18, 24, 28, 156);
+    g.fillStyle(p.accent2, 0.35);
+    g.fillCircle(32, 78, 9);
+    g.fillRect(30, 30, 4, 140);
+  }
+}
+
+/** Sector preview card for the select screen. */
+function drawSectorPreview(g, sector, width, height) {
+  const p = sector.palette;
+  for (let y = 0; y < height; y += 3) {
+    g.fillStyle(mixColor(p.skyTop, p.skyBottom, y / height), 1);
+    g.fillRect(0, y, width, 3);
+  }
+  const rand = seeded(sector.id * 613 + 29);
+  const baseY = height - 26;
+  g.fillStyle(p.accent, 0.08);
+  g.fillEllipse(width * 0.6, baseY, width * 0.9, 90);
+
+  if (sector.key === 'valley') {
+    for (let i = 0; i < 5; i += 1) {
+      const x = 30 + i * (width / 5);
+      g.fillStyle(0x08241d, 1);
+      g.fillRect(x, baseY - 60 - rand() * 40, 8, 80);
+      g.fillStyle(p.accent, 0.22);
+      g.fillEllipse(x + 4, baseY - 70, 66, 46);
+    }
+  } else if (sector.key === 'factory') {
+    for (let i = 0; i < 6; i += 1) {
+      const w = 42 + rand() * 30;
+      const h = 50 + rand() * 70;
+      g.fillStyle(0x0e1a2b, 1);
+      g.fillRect(20 + i * (width / 6), baseY - h, w, h);
+      g.fillStyle(p.accent2, 0.25);
+      g.fillRect(24 + i * (width / 6), baseY - h + 10, w - 8, 3);
+    }
+  } else if (sector.key === 'frozen') {
+    for (let i = 0; i < 5; i += 1) {
+      const x = 10 + i * (width / 5);
+      g.fillStyle(mixColor(p.mid, 0xffffff, 0.08), 1);
+      g.fillTriangle(x, baseY, x + 50, baseY - 90 - rand() * 40, x + 104, baseY);
+    }
+  } else if (sector.key === 'shadow') {
+    for (let i = 0; i < 6; i += 1) {
+      const w = 34 + rand() * 40;
+      g.fillStyle(0x180b32, 1);
+      g.fillRect(18 + i * (width / 6.4), baseY - 40 - rand() * 70, w, 70);
+      g.lineStyle(1, p.accent, 0.3);
+      g.strokeRect(18 + i * (width / 6.4), baseY - 40 - rand() * 20, w, 60);
+    }
+  } else {
+    g.fillStyle(p.accent, 0.16);
+    g.fillCircle(width / 2, baseY - 40, 56);
+    g.fillStyle(p.accent2, 0.14);
+    g.fillCircle(width / 2, baseY - 40, 30);
+    for (let i = 0; i < 5; i += 1) {
+      g.fillStyle(0x1e0714, 1);
+      g.fillRect(12 + i * (width / 5), baseY - 90, 22, 96);
+      g.fillStyle(p.accent2, 0.2);
+      g.fillRect(16 + i * (width / 5), baseY - 80, 4, 70);
+    }
+  }
+
+  g.fillStyle(p.accent, 0.9);
+  g.fillRect(0, height - 6, width, 3);
+  g.fillStyle(p.accent2, 0.5);
+  g.fillRect(0, height - 3, width, 1);
+}
+
+function createSectorTextures(scene) {
+  SECTORS.forEach((sector) => {
+    const n = sector.id;
+    tex(scene, `bg-sky-s${n}`, WORLD_WIDTH, WORLD_HEIGHT, (g) => drawSectorSky(g, sector));
+    tex(scene, `bg-far-s${n}`, WORLD_WIDTH, 420, (g) => drawSectorFar(g, sector));
+    tex(scene, `bg-mid-s${n}`, WORLD_WIDTH, 460, (g) => drawSectorMid(g, sector));
+    tex(scene, `bg-near-s${n}`, WORLD_WIDTH, 160, (g) => drawSectorNear(g, sector));
+    tex(scene, `sector-preview-s${n}`, 480, 240, (g) => drawSectorPreview(g, sector, 480, 240));
+    tex(scene, `plat-s${n}`, 32, 32, (g) => drawSectorPlatform(g, sector, 'solid'));
+    tex(scene, `plat-mov-s${n}`, 32, 32, (g) => drawSectorPlatform(g, sector, 'moving'));
+    tex(scene, `plat-vanish-s${n}`, 32, 32, (g) => drawSectorPlatform(g, sector, 'vanish'));
+    tex(scene, `spike-s${n}`, 32, 28, (g) => drawSectorSpike(g, sector));
+    tex(scene, `decor-s${n}`, 64, 180, (g) => drawSectorDecor(g, sector));
+  });
+}
+
 function createUiTextures(scene) {
   tex(scene, 'ui-glow', 256, 256, (g) => {
     g.fillStyle(0x39e8ff, 0.04);
@@ -668,6 +1213,7 @@ function createUiTextures(scene) {
 export const TEXTURE_STEPS = [
   { key: 'robot', label: 'LOADING PLAYER DATA...', run: createRobotTextures },
   { key: 'skyline', label: 'BUILDING NEON SKYLINE...', run: createBackdrops },
+  { key: 'sectors', label: 'GENERATING SECTOR ENVIRONMENTS...', run: createSectorTextures },
   { key: 'platforms', label: 'LOADING GAME ASSETS...', run: createPlatformTextures },
   { key: 'gameplay', label: 'LOADING GAME ASSETS...', run: createGameplayTextures },
   { key: 'powerups', label: 'LOADING GAME ASSETS...', run: createPowerupTextures },

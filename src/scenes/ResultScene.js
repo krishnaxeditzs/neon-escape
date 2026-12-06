@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT, FONTS, formatTime } from '../config/gameConfig.js';
+import { applyRenderCamera } from '../utils/CameraSpace.js';
+import { WORLD_WIDTH, WORLD_HEIGHT, FONTS, formatTime } from '../config/gameConfig.js';
 import NeonButton from '../ui/NeonButton.js';
 import { createMenuBackground, createPanel } from '../ui/menuBackground.js';
 import { audio } from '../systems/AudioManager.js';
 import { input } from '../systems/InputManager.js';
 import UINavigator from '../systems/UINavigator.js';
 import { getLayout } from '../ui/ResponsiveUI.js';
-import { PLAYABLE_LEVEL_COUNT } from '../levels/levelData.js';
+import { getLevelNumber, getNextLevelIndex, getWorldForLevel } from '../levels/worldData.js';
 
 export default class ResultScene extends Phaser.Scene {
   constructor() {
@@ -15,12 +16,16 @@ export default class ResultScene extends Phaser.Scene {
 
   init(data) {
     this.result = data;
-    this.nextLevel = data.levelIndex + 1;
-    this.hasNext = this.nextLevel < PLAYABLE_LEVEL_COUNT;
+    this.nextLevel = getNextLevelIndex(data.levelIndex);
+    this.hasNext = this.nextLevel !== null;
+    this.sector = getWorldForLevel(data.levelIndex);
+    this.nextSector = this.hasNext ? getWorldForLevel(this.nextLevel) : null;
+    this.sectorCleared = Boolean(this.nextSector && this.nextSector.id !== this.sector.id);
     this.transitioning = false;
   }
 
   create() {
+    applyRenderCamera(this);
     this.cameras.main.fadeIn(300, 8, 11, 24);
     audio.playMusic('menu');
     this.bg = createMenuBackground(this);
@@ -31,11 +36,11 @@ export default class ResultScene extends Phaser.Scene {
       ? { x: 40, y: 22, w: 1200, h: 676 }
       : { x: 250, y: 70, w: 780, h: 520 };
 
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x03060f, 0.55).setOrigin(0);
+    this.add.rectangle(0, 0, WORLD_WIDTH, WORLD_HEIGHT, 0x03060f, 0.55).setOrigin(0);
     createPanel(this, panel.x, panel.y, panel.w, panel.h, 0x39e8ff);
 
     this.add
-      .text(GAME_WIDTH / 2, compact ? 68 : 112, 'SECTOR COMPLETE', {
+      .text(WORLD_WIDTH / 2, compact ? 68 : 112, this.sectorCleared ? 'SECTOR CLEARED' : 'SECTOR COMPLETE', {
         fontFamily: FONTS.display,
         fontSize: `${compact ? 44 : 36}px`,
         color: '#EAF7FF',
@@ -45,9 +50,9 @@ export default class ResultScene extends Phaser.Scene {
       .setShadow(0, 0, '#39E8FF', 20, true, true);
     this.add
       .text(
-        GAME_WIDTH / 2,
+        WORLD_WIDTH / 2,
         compact ? 112 : 150,
-        `${String(this.result.levelIndex + 1).padStart(2, '0')}  //  ${this.result.levelName}`,
+        `${String(getLevelNumber(this.result.levelIndex)).padStart(2, '0')}  //  ${this.result.levelName}  //  ${this.sector.name}`,
         {
           fontFamily: FONTS.mono,
           fontSize: `${compact ? Math.round(14 * L.fontScale) : 12}px`,
@@ -61,7 +66,7 @@ export default class ResultScene extends Phaser.Scene {
     this.starImages = [];
     for (let i = 0; i < 3; i += 1) {
       const star = this.add
-        .image(GAME_WIDTH / 2 - (compact ? 88 : 70) + i * (compact ? 88 : 70), starY, 'star')
+        .image(WORLD_WIDTH / 2 - (compact ? 88 : 70) + i * (compact ? 88 : 70), starY, 'star')
         .setScale(0)
         .setDepth(5);
       star.setData('targetScale', starScale);
@@ -69,7 +74,7 @@ export default class ResultScene extends Phaser.Scene {
     }
 
     this.add
-      .text(GAME_WIDTH / 2, compact ? 218 : 272, this.result.reasons.join('   +   '), {
+      .text(WORLD_WIDTH / 2, compact ? 218 : 272, this.result.reasons.join('   +   '), {
         fontFamily: FONTS.mono,
         fontSize: `${compact ? Math.round(11 * L.fontScale) : 10}px`,
         color: '#43FFB0',
@@ -85,7 +90,7 @@ export default class ResultScene extends Phaser.Scene {
 
     this.add
       .text(
-        GAME_WIDTH / 2,
+        WORLD_WIDTH / 2,
         compact ? 652 : 664,
         '1 STAR  COMPLETE     2 STARS  TWO ORBS     3 STARS  ALL ORBS + TARGET TIME',
         {
@@ -138,7 +143,7 @@ export default class ResultScene extends Phaser.Scene {
       });
       if (this.result.newBestTime) {
         this.add
-          .text(GAME_WIDTH / 2, 408, 'NEW BEST TIME', {
+          .text(WORLD_WIDTH / 2, 408, 'NEW BEST TIME', {
             fontFamily: FONTS.mono,
             fontSize: `${Math.round(13 * L.fontScale)}px`,
             color: '#FFD76A',
@@ -170,7 +175,7 @@ export default class ResultScene extends Phaser.Scene {
 
     if (this.result.newBestTime) {
       this.add
-        .text(GAME_WIDTH / 2, 484, 'NEW BEST TIME', {
+        .text(WORLD_WIDTH / 2, 484, 'NEW BEST TIME', {
           fontFamily: FONTS.mono,
           fontSize: '11px',
           color: '#FFD76A',
@@ -188,13 +193,13 @@ export default class ResultScene extends Phaser.Scene {
       const rowOne = 476;
       const rowTwo = 578;
       this.buttons = [
-        new NeonButton(this, GAME_WIDTH / 2 - 162, rowOne, 'RETRY', {
+        new NeonButton(this, WORLD_WIDTH / 2 - 162, rowOne, 'RETRY', {
           width,
           height,
           fontSize: 22,
           onClick: () => this.goToLevel(this.result.levelIndex),
         }),
-        new NeonButton(this, GAME_WIDTH / 2 + 162, rowOne, this.hasNext ? 'NEXT LEVEL' : 'NO NEXT SECTOR', {
+        new NeonButton(this, WORLD_WIDTH / 2 + 162, rowOne, this.hasNext ? 'NEXT LEVEL' : 'NO NEXT SECTOR', {
           width,
           height,
           fontSize: 22,
@@ -204,7 +209,7 @@ export default class ResultScene extends Phaser.Scene {
             if (this.hasNext) this.goToLevel(this.nextLevel);
           },
         }),
-        new NeonButton(this, GAME_WIDTH / 2, rowTwo, 'LEVEL SELECT', {
+        new NeonButton(this, WORLD_WIDTH / 2, rowTwo, 'LEVEL SELECT', {
           width: 450,
           height,
           fontSize: 22,

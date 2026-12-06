@@ -1,0 +1,38 @@
+NEON ESCAPE — LOCAL PREVIEW PATCH
+
+This is a changed-files overlay for the project snapshot you uploaded. It is NOT a full project replacement. It contains only the edited/new files plus this instruction file; it does not touch .freebuff, .git, node_modules, or your other local-only files.
+
+PROJECT FOLDER
+C:\Users\Krishna\OneDrive\Documents\my code\Games\neon-escape
+
+APPLY THE PATCH
+1. Make a backup copy of your current neon-escape folder.
+2. Extract this ZIP directly into the existing project folder above.
+3. When Windows asks, choose to replace the matching files. Keep all other files and folders.
+4. If your Vite dev server is already running, leave it running and refresh the browser. Vite should hot-reload the changed source. Do not start a second server if one is already running.
+5. Otherwise, open PowerShell in the project folder and run:
+
+   npm run dev
+
+6. Open:
+
+   http://127.0.0.1:5173/
+
+MOBILE TESTING ON YOUR PHONE
+To open the local preview from a phone on the same Wi-Fi network, run:
+
+   npm run dev -- --host 0.0.0.0
+
+Then use `ipconfig` on the PC, find its Wi-Fi IPv4 address, and open `http://<PC-IPv4>:5173/` on the phone. Windows Firewall may ask whether to allow Node.js on your private network.
+
+WHAT TO TEST
+- Main menu: FULLSCREEN button enters fullscreen where the browser allows it; the label changes to EXIT FULLSCREEN.
+- Settings: the same fullscreen control is available beside BACK.
+- In a playable level: try holding LEFT + JUMP together, RIGHT + DASH together, and then release each finger independently.
+- Drag a finger off a touch button, cancel a touch, pause, or switch away from the browser; controls should release instead of remaining stuck.
+- Rotate the phone to portrait and confirm the rotate-device overlay appears; return to landscape to play.
+
+NOTES
+- Phaser's FIT scale mode and the existing camera/render dimensions were intentionally retained to avoid disturbing the working camera alignment.
+- Some mobile browsers do not support the Fullscreen API or orientation lock. In those browsers, fullscreen may report NOT AVAILABLE and the rotate-device prompt remains the fallback.
+- Nothing has been pushed to GitHub. Review and test locally first.

@@ -5,11 +5,11 @@ import Phaser from 'phaser';
  * is only hurt by the blade zone, not the base plate.
  */
 export class SpikeStrip {
-  constructor(scene, def) {
+  constructor(scene, def, options = {}) {
     this.scene = scene;
     this.def = def;
     this.visual = scene.add
-      .tileSprite(def.x, def.y, def.w, 28, 'spike')
+      .tileSprite(def.x, def.y, def.w, 28, options.tileKey || 'spike')
       .setOrigin(0, 0)
       .setDepth(7);
     this.bodySprite = scene.hazardGroup
@@ -27,9 +27,10 @@ export class SpikeStrip {
  * The collision body only exists while the beam is live.
  */
 export class LaserBarrier {
-  constructor(scene, def) {
+  constructor(scene, def, options = {}) {
     this.scene = scene;
     this.def = def;
+    this.accent = options.accent ?? 0xff416d;
     this.period = def.period ?? 2600;
     this.onTime = def.onTime ?? 1200;
     this.phase = def.phase ?? 0;
@@ -52,9 +53,11 @@ export class LaserBarrier {
     const horizontal = def.orientation === 'horizontal';
     this.nodeA = scene.add
       .image(horizontal ? def.x - 2 : cx, horizontal ? cy : def.y - 2, 'laser-node')
+      .setTint(this.accent)
       .setDepth(9);
     this.nodeB = scene.add
       .image(horizontal ? def.x + def.w + 2 : cx, horizontal ? cy : def.y + def.h + 2, 'laser-node')
+      .setTint(this.accent)
       .setDepth(9);
 
     this.bodySprite = scene.hazardGroup
@@ -89,8 +92,8 @@ export class LaserBarrier {
     }
     if (this.lastOn !== on) {
       this.lastOn = on;
-      this.nodeA.setTint(on ? 0xff416d : 0x64709c);
-      this.nodeB.setTint(on ? 0xff416d : 0x64709c);
+      this.nodeA.setTint(on ? 0xff416d : this.accent);
+      this.nodeB.setTint(on ? 0xff416d : this.accent);
     }
   }
 }
@@ -99,9 +102,10 @@ export class LaserBarrier {
  * Floating electric hazard that patrols between two points.
  */
 export class ElectricHazard {
-  constructor(scene, def) {
+  constructor(scene, def, options = {}) {
     this.scene = scene;
     this.def = def;
+    this.accent = options.accent ?? 0x9d4dff;
     this.toX = def.toX ?? def.x;
     this.toY = def.toY ?? def.y;
 
@@ -120,7 +124,7 @@ export class ElectricHazard {
       .setAlpha(0.4)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(8)
-      .setTint(0x9d4dff);
+      .setTint(this.accent);
 
     scene.tweens.add({
       targets: this.sprite,
@@ -151,5 +155,56 @@ export class ElectricHazard {
   update() {
     this.glow.setPosition(this.sprite.x, this.sprite.y);
     this.sprite.hazardX = this.sprite.x;
+  }
+}
+
+/**
+ * Cyber Core orbiting energy node. A ring of charged nodes circles a pivot,
+ * creating a timing pattern the player can learn and dash through.
+ * Uses the scene's existing electric collision group.
+ */
+export class OrbitingHazard {
+  constructor(scene, def, options = {}) {
+    this.scene = scene;
+    this.def = def;
+    this.centerX = def.x;
+    this.centerY = def.y;
+    this.radius = def.radius ?? 110;
+    this.count = def.count ?? 3;
+    this.speed = def.speed ?? 0.0009;
+    this.elapsed = def.phase ?? 0;
+    this.accent = options.accent ?? 0xff3dae;
+    this.nodes = [];
+
+    const hitRadius = (def.r ?? 18) + 4;
+    for (let i = 0; i < this.count; i += 1) {
+      const sprite = scene.electricGroup.create(def.x, def.y, 'electric').setDepth(9);
+      sprite.setTint(this.accent);
+      sprite.body.setAllowGravity(false);
+      sprite.body.setImmovable(true);
+      sprite.body.setCircle(hitRadius, 42 - hitRadius, 42 - hitRadius);
+      sprite.hazardType = 'electric';
+      sprite.hazardX = def.x;
+      this.nodes.push(sprite);
+    }
+
+    this.pivot = scene.add
+      .image(def.x, def.y, 'ui-glow')
+      .setScale(0.22)
+      .setTint(this.accent)
+      .setAlpha(0.35)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(6);
+  }
+
+  update(time) {
+    this.elapsed = (this.def.phase ?? 0) + time * this.speed;
+    this.nodes.forEach((sprite, index) => {
+      const angle = this.elapsed + (index * Math.PI * 2) / this.count;
+      const x = this.centerX + Math.cos(angle) * this.radius;
+      const y = this.centerY + Math.sin(angle) * this.radius;
+      sprite.body.reset(x, y);
+      sprite.hazardX = x;
+    });
   }
 }
