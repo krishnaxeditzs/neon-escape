@@ -38,15 +38,22 @@ Built with **Phaser 3.90**, **vanilla JavaScript ES modules** and **Vite**.
 - Persistent, versioned LocalStorage saves for progress, bests and settings
 
 ### Levels
-| Level | Name | Focus |
-|---|---|---|
-| 01 | FIRST LIGHT | Movement, jumping, spikes, shield and portal |
-| 02 | LOST ENERGY | Double jump, high platforms, moving platforms and checkpoint |
-| 03 | THE FACTORY | Dash, timed lasers, electric hazards, vanishing platforms and power-ups |
 
-The campaign spans **5 playable sectors** and has a **25-level roadmap**. All five sectors already contain playable stages: 17 levels are currently authored across the campaign. Each sector also has a planned high-difficulty challenge stage that remains locked and is marked **COMING SOON**; additional roadmap slots are still in development.
+The campaign spans **5 playable sectors** and has a **25-level roadmap**. All five sectors contain playable stages, with **17 authored playable levels** currently available.
 
-#### Five-sector campaign\n\n| Sector | Environment | Authored playable levels |\n|---|---|---:|\n| 01 — GREEN VALLEY | Reboot Sector | 4 |\n| 02 — NEON FACTORY | Assembly Line 07 | 4 |\n| 03 — FROZEN PEAKS | Cold Storage | 3 |\n| 04 — SHADOW ZONE | Null District | 3 |\n| 05 — CYBER CORE | Central Reactor | 3 |\n\n**17 playable levels are currently authored.** The campaign level-select groups stages by sector. The planned very-hard challenge stage in each sector is still locked and displayed as **COMING SOON**. Other unfinished roadmap slots remain in development.\n\n## Controls
+#### Five-sector campaign
+
+| Sector | Environment | Authored playable levels |
+|---|---|---:|
+| 01 — GREEN VALLEY | Reboot Sector | 4 |
+| 02 — NEON FACTORY | Assembly Line 07 | 4 |
+| 03 — FROZEN PEAKS | Cold Storage | 3 |
+| 04 — SHADOW ZONE | Null District | 3 |
+| 05 — CYBER CORE | Central Reactor | 3 |
+
+The campaign level-select groups stages by sector. Each sector's planned very-hard challenge stage remains locked and is displayed as **COMING SOON**. Other unfinished roadmap slots remain in development.
+
+## Controls
 
 | Action | Keyboard | Gamepad | Touch |
 |---|---|---|---|
