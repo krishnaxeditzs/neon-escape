@@ -1,4 +1,5 @@
-name: Deploy Neon Escape to GitHub Pages
+
+name: Deploy NEON ESCAPE to GitHub Pages
 
 on:
   push:
@@ -12,7 +13,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: github-pages
   cancel-in-progress: true
 
 jobs:
