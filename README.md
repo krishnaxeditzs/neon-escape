@@ -44,9 +44,9 @@ Built with **Phaser 3.90**, **vanilla JavaScript ES modules** and **Vite**.
 | 02 | LOST ENERGY | Double jump, high platforms, moving platforms and checkpoint |
 | 03 | THE FACTORY | Dash, timed lasers, electric hazards, vanishing platforms and power-ups |
 
-The project includes a **5-world / 25-level roadmap** in `src/levels/worldData.js`. Only levels 01–03 are currently authored; the remaining sectors are visibly locked and marked **COMING SOON**.
+The campaign spans **5 playable sectors** and has a **25-level roadmap**. All five sectors already contain playable stages: 17 levels are currently authored across the campaign. Each sector also has a planned high-difficulty challenge stage that remains locked and is marked **COMING SOON**; additional roadmap slots are still in development.
 
-### Controls
+#### Five-sector campaign\n\n| Sector | Environment | Authored playable levels |\n|---|---|---:|\n| 01 — GREEN VALLEY | Reboot Sector | 4 |\n| 02 — NEON FACTORY | Assembly Line 07 | 4 |\n| 03 — FROZEN PEAKS | Cold Storage | 3 |\n| 04 — SHADOW ZONE | Null District | 3 |\n| 05 — CYBER CORE | Central Reactor | 3 |\n\n**17 playable levels are currently authored.** The campaign level-select groups stages by sector. The planned very-hard challenge stage in each sector is still locked and displayed as **COMING SOON**. Other unfinished roadmap slots remain in development.\n\n## Controls
 
 | Action | Keyboard | Gamepad | Touch |
 |---|---|---|---|
@@ -195,7 +195,7 @@ Star rules are handled by `rateLevel()`: 1 star for finishing, 2 stars with two 
 
 ## Current limitations
 
-- Only levels 01–03 are authored; sectors 04–25 are locked / coming soon.
+- All five sectors contain playable content, with 17 authored levels in total. The dedicated very-hard challenge stage in each sector is still locked and marked **COMING SOON**; other planned roadmap stages are also still in development.
 - Music and sound effects are synthesized, so they are stylized rather than orchestral.
 - Gamepad and touch support are implemented, but should be tested on physical hardware; automated tests cannot fully emulate a physical controller.
 - A boss encounter is planned for WORLD 5 and is not implemented yet.
